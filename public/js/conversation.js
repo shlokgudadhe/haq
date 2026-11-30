@@ -396,7 +396,7 @@ export class Conversation {
     const value = answerIn(help, said);
     if (value !== null) {
       const next = await this.dispatch(VALUE_TEXT[value] ?? String(value));
-      if (!next.unclear) return { ...next, messages: [...before, ...next.messages] };
+      if (!next.unclear) return { ...next, messages: [...before.filter((m) => m.kind === 'answer'), ...next.messages] };
     }
     return this.aside(before);
   }
@@ -425,7 +425,9 @@ export class Conversation {
       const next = await this.dispatch(VALUE_TEXT[value] ?? String(value));
       if (!next.unclear) {
         this.attempts = 0;
-        return { ...next, messages: [...reply, ...next.messages] };
+        // Her answer already moves the flow on (which may show the papers),
+        // so keep only a spoken reply, not a second card.
+        return { ...next, messages: [...reply.filter((m) => m.kind === 'answer'), ...next.messages] };
       }
     }
     return reply.length ? this.aside(reply) : null;

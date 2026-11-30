@@ -81,7 +81,7 @@ const UNSURE = words('pata nahi|pata nahin|pata nai|maloom nahi|malum nahi|nahi 
 const NO = words('nahi|nahin|nahee|nai|nhi|nope|not|galat|wrong|नहीं|गलत');
 // "na" and "no" are also tags ("theek hai na"), so a clear yes beats them.
 const WEAK_NO = words('na|no|ना|नो');
-const YES = words('haan|ha|han|haa|haanji|hanji|haji|ji|yes|yeah|yep|sahi|theek|thik|bilkul|correct|right|ok|okay|हां|हा|जी|सही|ठीक|बिल्कुल|बिलकुल|यस|ओके');
+const YES = words('jiha|jihan|jeehan|जिहां|जीहां|जिहाँ|जीहाँ|haan|ha|han|haa|haanji|hanji|haji|ji|yes|yeah|yep|sahi|theek|thik|bilkul|correct|right|ok|okay|हां|हा|जी|सही|ठीक|बिल्कुल|बिलकुल|यस|ओके');
 const WEAK_YES = words('hai|hain|है|हैं');
 
 /** 'yes' | 'no' | 'unsure' | null */

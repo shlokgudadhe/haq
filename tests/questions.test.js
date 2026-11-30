@@ -245,3 +245,11 @@ test('asking to hear all her schemes again repeats the results', async () => {
   assert.ok(turn.messages.some((m) => m.kind === 'total'));
   assert.equal(turn.messages.filter((m) => m.kind === 'scheme').length, 3);
 });
+
+test('yes plus a papers request shows the papers only once', async () => {
+  const c = make({ ask: async () => ({ answer: 'yes', reply: null, show: 'documents', scheme_id: 'widow_pension' }) });
+  await toResults(c);
+  const turn = await c.hear('haan ji zaroor sunaiye kaagaz');
+  const intros = turn.messages.filter((m) => /ये कागज़ ले जाइए/.test(m.hi)).length;
+  assert.equal(intros, 1);
+});
