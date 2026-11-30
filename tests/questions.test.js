@@ -236,3 +236,12 @@ test('the AI gets the recent conversation and the photographed paper', async () 
   assert.equal(seen.recent[0].text, 'mere pati nahi rahe');
   assert.equal(seen.paper.type, 'Scheme page');
 });
+
+test('asking to hear all her schemes again repeats the results', async () => {
+  const c = make({ ask: async () => ({ answer: null, reply: null, show: 'schemes' }) });
+  await toResults(c);
+  const turn = await c.hear('mujhe fir se saari yojanaon ke baare mein bataiye');
+  assert.ok(turn.results);
+  assert.ok(turn.messages.some((m) => m.kind === 'total'));
+  assert.equal(turn.messages.filter((m) => m.kind === 'scheme').length, 3);
+});

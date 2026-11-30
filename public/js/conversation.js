@@ -106,6 +106,7 @@ export class Conversation {
       this.covered.add(scheme.id);
       return this.documentMessages(scheme);
     }
+    if (help?.show === 'schemes' && this.match?.eligible.length) return this.resultsRecap();
     if (scheme && help?.show === 'place') {
       // Asked again about a place just named: answer the question instead.
       const place = T.placeLine(scheme);
@@ -134,7 +135,24 @@ export class Conversation {
   }
 
   /** Say something, then repeat the open question. The state does not move. */
+  /** Her schemes again: the money card, the fee warning and each scheme. */
+  resultsRecap() {
+    const list = this.match.eligible.map((e) => e.scheme);
+    const total = T.totalLine(this.match.yearlyTotal, this.match.oneTimeTotal);
+    this.recapResults = this.snapshot();
+    return [
+      T.countLine(list.length),
+      total && { ...total, kind: 'total' },
+      { ...T.feeLine(list), kind: 'fee' },
+      ...list.map((s) => ({ ...this.schemeText(s), kind: 'scheme', schemeId: s.id })),
+    ].filter(Boolean);
+  }
+
   aside(messages, extra = {}) {
+    if (this.recapResults) {
+      extra = { ...extra, results: this.recapResults };
+      this.recapResults = null;
+    }
     const expect = this.question?.expect ?? { kind: 'free' };
     let again = this.question?.line;
     if (this.state === 'done') again = null; // nothing left to ask

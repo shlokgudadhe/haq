@@ -27,8 +27,8 @@ export const rupees = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
 
 export const LINES = {
   greeting: t(
-    'नमस्ते, मैं हक़ हूँ। अपने बारे में बताइए। आपके घर में क्या हुआ है, और आपको किस चीज़ में मदद चाहिए?',
-    'Hello, I am Haq. Tell me about yourself: what has happened in your family, and what help do you need?',
+    'नमस्ते, मैं हक़ हूँ। बताइए, मैं आपकी क्या मदद कर सकती हूँ? आप अपने और अपने परिवार के बारे में थोड़ा बताइए, तो मैं बताऊँगी कि कौन सी सरकारी योजनाएँ आपके काम आ सकती हैं।',
+    'Namaste, I am Haq. How can I help you? Tell me a little about yourself and your family, and I will tell you which government schemes can help you.',
   ),
   notHeard: t(
     'मुझे ठीक से सुनाई नहीं दिया। क्या आप फ़ोन थोड़ा पास रखकर दोबारा बोल सकती हैं?',
@@ -46,7 +46,7 @@ export const LINES = {
   anythingElse: t('और कुछ पूछना है? किसी योजना, कागज़ या जगह के बारे में पूछिए।', 'Anything else? Ask about any scheme, paper or place.'),
   goAhead: t('जी, पूछिए।', 'Yes, please ask.'),
   backNow: t('ठीक है, अब वापस वहीं से।', 'All right, back to where we were.'),
-  describeAgain: t('अब अपने बारे में बताइए: घर में क्या हुआ है?', 'Now tell me about yourself: what has happened in your family?'),
+  describeAgain: t('बताइए, मैं आपकी क्या मदद कर सकती हूँ? अपने और अपने परिवार के बारे में थोड़ा बताइए।', 'How can I help you? Tell me a little about yourself and your family.'),
   willTell: t('मैं यह भी बताऊँगी। पहले कुछ छोटे सवाल।', 'I will tell you that too. First a few short questions.'),
   paperNotSetUp: t(
     'कागज़ पढ़ने की सुविधा अभी चालू नहीं है।',
