@@ -144,8 +144,8 @@ function haqBubble(message, language) {
   );
 }
 
-function userBubble(text) {
-  showHeard(text);
+function userBubble(text, engine) {
+  showHeard(text, engine);
   return addBubble(el('div', { class: 'bubble user' }, el('p', {}, text)));
 }
 
@@ -162,6 +162,7 @@ function resultsBlock(result, language, messages = {}) {
     result.yearlyTotal ? el('p', { class: 'amount' }, `${T.rupees(result.yearlyTotal)} `, el('small', {}, pick('हर साल', 'per year'))) : null,
     result.oneTimeTotal ? el('p', { class: result.yearlyTotal ? 'once' : 'amount' }, `${result.yearlyTotal ? '+ ' : ''}${T.rupees(result.oneTimeTotal)} `, el('small', {}, pick('एक बार', 'one time'))) : null,
     bilingual(total, language),
+    matched.some((s) => s.is_demo_data) ? el('p', { class: 'demo-tag' }, 'नमूना रकम · Demo amounts, not verified') : null,
     button('speaker', null, () => say(total, language), { class: 'speak', 'aria-label': 'Read the amount' }),
   );
 
@@ -331,8 +332,8 @@ async function autoListen(mine, turn) {
 
 const matchedSchemes = (result) => result.schemeIds.map((id) => schemes.find((s) => s.id === id)).filter(Boolean);
 
-function heard(text) {
-  userBubble(text);
+function heard(text, engine) {
+  userBubble(text, engine);
   return converse(() => conversation.hear(text));
 }
 
@@ -405,20 +406,20 @@ async function listenWithServer(mine) {
   busy = false;
   if (mine !== run) return;
   if (transcript.lowConfidence || !transcript.text) return present(conversation.notHeard());
-  return heard(transcript.text);
+  return heard(transcript.text, transcript.engine);
 }
 
 async function listenWithBrowser(mine) {
   beep();
   setStatus('listening');
   showHeard('');
-  const session = recognize(settings.language, { onText: showHeard });
+  const session = recognize(settings.language, { onText: (text) => showHeard(text, "browser") });
   listener = session;
   const outcome = await session.result;
   if (mine !== run || outcome.reason === 'cancelled') return;
   listener = null;
 
-  if (outcome.text && !outcome.lowConfidence) return heard(outcome.text);
+  if (outcome.text && !outcome.lowConfidence) return heard(outcome.text, "browser");
   if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(outcome.reason)) {
     return typeOnly({ hi: UI.micDenied[0], en: UI.micDenied[1] });
   }
@@ -637,7 +638,7 @@ async function init() {
     takeOver();
     demo = false;
     typing = false;
-    heard(text);
+    heard(text, "typed");
   };
   window.addEventListener('online', () => ($('#offline').hidden = true));
   window.addEventListener('offline', () => ($('#offline').hidden = false));

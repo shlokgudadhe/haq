@@ -68,7 +68,7 @@
       <ul>
         <li><b>She speaks about her life</b> in Hindi, English or Hinglish: <span class="hi">"मेरे husband पिछले साल गुज़र गए, दो बेटियाँ हैं, एक छठी class में है।"</span></li>
         <li>Haq asks at most 4 short questions (age, ration card, BPL), each answerable by yes/no or a number, and reads back what it understood.</li>
-        <li>Haq <b>says out loud</b> which schemes she seems eligible for, the money she may be missing (for example ₹9,000 a year plus ₹1,600 once), the papers to carry and where to go.</li>
+        <li>Haq <b>says out loud</b> which schemes she seems eligible for, the money she may be missing (for example ₹9,000 a year plus ₹1,600 once; <b>all amounts in this prototype are demo data, not verified</b>), the papers to carry and where to go.</li>
         <li>Every result ends with: "This form has no fee. If anyone asks for money, don't pay."</li>
       </ul>
     </div>
@@ -79,6 +79,7 @@
         <li><b>For non-readers:</b> a checklist with a picture and a speaker button for every paper, a printable sheet for the office clerk, and sharing on WhatsApp.</li>
         <li><b>Read any paper:</b> photograph a notice; Haq reads it aloud, picks out dates and amounts, and warns about OTP or fee scams.</li>
         <li>Installable app (PWA); saved results and their voice work without internet.</li>
+        <li><b>Channels:</b> the prototype is a mobile web app. A phone number to call and WhatsApp voice notes (from our Round 1 idea) are planned future channels.</li>
       </ul>
     </div>
   </div>
@@ -122,14 +123,14 @@
   <table>
     <tr><th>Part</th><th>What it uses</th><th>Where it runs</th></tr>
     <tr><td>Haq's voice</td><td>Piper text-to-speech (Hindi and English voices)</td><td>Our server: the phone needs nothing installed</td></tr>
-    <tr><td>Listening</td><td>Whisper (faster-whisper, small model) with noise filtering; browser noise suppression and a live level meter</td><td>Our server</td></tr>
-    <tr><td>Understanding</td><td>Rules and a dialect synonym list in code (Hindi, Hinglish, English, Devanagari and roman script)</td><td>The phone</td></tr>
-    <tr><td>Eligibility and ₹ total</td><td>Plain code over a scheme rules file. An AI never decides eligibility</td><td>The phone</td></tr>
-    <tr><td>Reading a paper</td><td>Tesseract text recognition (Hindi + English)</td><td>Our server</td></tr>
-    <tr><td>Optional AI</td><td>Gemini or Groq free tier, for unusual answers and explaining papers. Answers are checked: no new numbers, no promises</td><td>Cloud, only if a key is set</td></tr>
+    <tr><td>Listening</td><td>Groq Whisper large-v3-turbo (free key) as main; our own Whisper as fallback; the browser's speech recognition last. Browser noise suppression and a live level meter</td><td>Cloud / our server / phone</td></tr>
+    <tr><td>Understanding her story</td><td>Gemini (free key) turns her words into facts; Groq as fallback; a dialect synonym list in code when no AI is available</td><td>Cloud / phone</td></tr>
+    <tr><td>Eligibility and ₹ total</td><td>Plain code over a scheme rules file. An AI never decides eligibility or money</td><td>The phone</td></tr>
+    <tr><td>Spoken wording</td><td>Gemini phrases replies from the matched scheme data only; checked for new numbers and promises; code adds the ₹ total and fee warning; templates if no AI</td><td>Cloud / phone</td></tr>
+    <tr><td>Reading a paper</td><td>Gemini vision; Groq vision as fallback; Tesseract text recognition (Hindi + English) last</td><td>Cloud / our server</td></tr>
     <tr><td>Scheme data</td><td>Weekly pipeline reads official myScheme pages and opens a pull request for a person to check</td><td>GitHub Actions</td></tr>
   </table>
-  <p class="note">One command: <b>docker compose up</b>. No accounts or keys. Audio and photos are never stored; her details stay on her phone.</p>
+  <p class="note">One command: <b>docker compose up</b>. Free keys (no card) give the best results; without any key every part still works through the fallbacks. Audio and photos are never stored; her details stay on her phone.</p>
 </section>
 
 <section>
@@ -138,7 +139,7 @@
     <tr><th>Dependency</th><th>Cost today</th><th>If it gets costly or stops</th></tr>
     <tr><td>Piper voices, Whisper, Tesseract</td><td>Free, open source, run on our own server</td><td>No vendor can switch them off. Cost is only server time; a small CPU server serves a pilot district.</td></tr>
     <tr><td>Hindi voice (priyamvada)</td><td>Free for non-commercial use</td><td>For a real launch, swap in a commercially licensed or self-trained voice, or Sarvam / AI4Bharat voices. One setting changes it.</td></tr>
-    <tr><td>Gemini / Groq (optional)</td><td>Free tiers</td><td>Haq already works fully without them: rules answer common questions and Tesseract reads papers. Free limits have been cut before, which is why they are optional.</td></tr>
+    <tr><td>Groq Whisper, Gemini, Groq LLM</td><td>Free tiers, no card</td><td>Main services today. Free limits have been cut before, so each has a fallback that runs on our own server or the phone: local Whisper, browser speech recognition, keyword rules, Tesseract. If they get costly, Haq keeps working on the fallbacks, or moves to paid Indian-language services such as Sarvam.</td></tr>
     <tr><td>Browser (Chrome on Android)</td><td>Free</td><td>Standard web features only; installable as an app. Future: phone call and WhatsApp voice notes for basic phones.</td></tr>
     <tr class="warn"><td><b>Correct scheme rules</b></td><td>People's time</td><td><b>The biggest risk.</b> Rules differ by state and change. Today's rules are simplified demo data, clearly marked. The pipeline flags changes for human review, and Haq only says "seems eligible". The pilot verifies rules with local partners.</td></tr>
   </table>

@@ -20,6 +20,10 @@ export const LINES = {
     'मैं सरकारी योजनाओं की जानकारी में आपकी मदद कर सकती हूँ।',
     'I can help you find government schemes.',
   ),
+  demoAmounts: t(
+    'ध्यान दीजिए, ये रकमें अभी नमूना आंकड़े हैं, पक्की नहीं।',
+    'Please note: these amounts are demo figures, not yet verified.',
+  ),
   describeAgain: t('अब अपने बारे में बताइए: घर में क्या हुआ है?', 'Now tell me about yourself: what has happened in your family?'),
   willTell: t('मैं यह भी बताऊँगी। पहले कुछ छोटे सवाल।', 'I will tell you that too. First a few short questions.'),
   paperNotSetUp: t(

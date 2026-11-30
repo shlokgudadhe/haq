@@ -20,7 +20,8 @@ function picture(message, context) {
       result.yearlyTotal ? el('strong', {}, rupees(result.yearlyTotal)) : null,
       result.yearlyTotal ? el('span', {}, '📅 हर साल · per year') : null,
       result.oneTimeTotal ? el('strong', {}, `${result.yearlyTotal ? '+ ' : ''}${rupees(result.oneTimeTotal)}`) : null,
-      result.oneTimeTotal ? el('span', {}, 'एक बार · once') : null);
+      result.oneTimeTotal ? el('span', {}, 'एक बार · once') : null,
+      el('span', { class: 'demo-tag' }, 'नमूना रकम · demo amounts'));
   }
   if (message.kind === 'fee') return bigIcon('shield');
   if (message.kind === 'doc') return docImage(message.icon);
@@ -48,9 +49,15 @@ export function showOnStage(message, language, context = {}) {
   if (message.kind !== 'question') showHeard('');
 }
 
-/** What Haq heard from her, so mistakes are noticed. */
-export function showHeard(text) {
-  $('#heard').textContent = text ? `“${text}”` : '';
+const ENGINES = { groq: 'Groq', local: 'local', browser: 'browser', typed: 'typed' };
+
+/** What Haq heard from her (and which engine heard it), so mistakes are noticed. */
+export function showHeard(text, engine) {
+  const node = $('#heard');
+  node.replaceChildren();
+  if (!text) return;
+  node.append(`“${text}”`);
+  if (ENGINES[engine]) node.append(' ', el('small', { class: 'engine' }, ENGINES[engine]));
 }
 
 export function clearStage() {

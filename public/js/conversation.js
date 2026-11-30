@@ -97,6 +97,13 @@ export class Conversation {
       if (id && this.byId(id)) return this.recall(id);
     }
 
+    // With a language model available, it reads every reply first, so she can
+    // answer in her own words and ask anything. Rules are only the fallback.
+    if (this.ask && !['describe', 'change', 'done'].includes(this.state)) {
+      const turn = await this.understand(said);
+      if (turn) return turn;
+    }
+
     const question = detectQuestion(said);
     if (question) {
       // "Mere pati nahi rahe, mujhe kya milega?" is still her story: go on, and
@@ -208,6 +215,35 @@ export class Conversation {
       if (!next.unclear) return { ...next, messages: [...before, ...next.messages] };
     }
     return this.aside(before);
+  }
+
+  /**
+   * The language model's reading of what she said: an answer to the open
+   * question, a reply to her own question, or both. Null if it has nothing.
+   */
+  async understand(said) {
+    // A correction at the summary ("nahi, umar 45 hai") is applied by the
+    // summary step itself, which keeps the new details.
+    const facts = extractWithKeywords(said);
+    if (this.state === 'confirm' && hasUsefulFields(facts)) return null;
+    const help = await this.askService(said);
+    if (!help) return null;
+    if (this.state === 'followup') {
+      for (const key of FACT_KEYS) {
+        if (key !== this.field && facts[key] != null && facts[key] !== 'unknown') this.fields[key] = facts[key];
+      }
+    }
+    if (!help) return null;
+    const reply = help.reply ? [{ ...help.reply, kind: 'answer' }] : [];
+    const value = help.answer;
+    if (VALUE_TEXT[value] !== undefined || Number.isInteger(value)) {
+      const next = await this.dispatch(VALUE_TEXT[value] ?? String(value));
+      if (!next.unclear) {
+        this.attempts = 0;
+        return { ...next, messages: [...reply, ...next.messages] };
+      }
+    }
+    return reply.length ? this.aside(reply) : null;
   }
 
   /** Keywords did not understand her: let the AI service try once. */
@@ -378,6 +414,7 @@ export class Conversation {
     const headline = [
       T.countLine(list.length),
       total && { ...total, kind: 'total' },
+      total && list.some((s) => s.is_demo_data) ? T.LINES.demoAmounts : null,
       exclusive.length ? T.LINES.pensionOne : null,
       fee && { ...fee, kind: 'fee' },
     ];

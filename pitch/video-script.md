@@ -14,5 +14,9 @@ a phone size, and close other tabs. Upload to YouTube as **Unlisted**.
 | 2:20–2:40 | Switch to English with the button, tap "Have a paper read", photograph a printed notice. | "She can also photograph any letter and hear what it says." |
 | 2:40–3:00 | Show the terminal with `docker compose up`. | "Everything runs on one server with one command: voice, listening and paper reading. No API keys, and the phone needs nothing installed." |
 
+Say once, near the end: "This prototype is a mobile web app. A phone number to
+call and WhatsApp voice notes are planned future channels." Also say that the ₹
+amounts are demo figures, not yet verified.
+
 If the live voice misbehaves while recording, use **Try an example** on the home
 screen: it plays a whole conversation by itself.

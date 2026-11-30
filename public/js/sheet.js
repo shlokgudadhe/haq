@@ -143,7 +143,9 @@ async function drawPage(scheme, fields) {
   text('हक़ · Haq — आवेदन पर्ची / Application sheet', { size: 28, color: '#8a4b00' });
   text(`${scheme.name_hi} / ${scheme.name_en}`, { size: 44, bold: true });
   text(scheme.benefit_hi, { size: 28, gap: 0 });
-  text(scheme.benefit_en, { size: 22, color: '#555' });
+  text(scheme.benefit_en, { size: 22, color: '#555', gap: 0 });
+  if (scheme.is_demo_data) text('नमूना रकम और नियम, पक्के नहीं · Demo amounts and rules, not verified', { size: 22, bold: true, color: '#9d150c' });
+  else y += 8;
   rule();
 
   text('आवेदक / Applicant', { size: 30, bold: true });

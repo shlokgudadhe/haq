@@ -11,14 +11,37 @@ women who cannot use text forms.
 > Demo prototype. The five schemes in `public/data/schemes.json` are **demo data**:
 > simplified rules and amounts that have not been verified.
 
-## Run it (Docker Compose, no accounts or keys)
+## Quick start (best results)
+
+1. Copy `.env.example` to `.env`.
+2. Add two free keys (no card needed):
+   - `GROQ_API_KEY` from https://console.groq.com/keys (listening)
+   - `GEMINI_API_KEY` from https://aistudio.google.com/apikey (understanding, wording, paper reading)
+3. Run:
 
 ```
 docker compose up --build
 ```
 
-The first build downloads about 1 GB (voices and the speech model) and takes a
-few minutes. Then:
+4. Open http://localhost:3000 in Chrome and tap the microphone.
+
+**Without any keys or `.env` file it still starts and works**, using the
+fallbacks below. The first build downloads about 1 GB (voices and a local
+speech model) and takes a few minutes.
+
+| Part | Main (with free keys) | Fallback (no keys) |
+|---|---|---|
+| Listening | Groq Whisper large-v3-turbo | local Whisper, then the browser's speech recognition |
+| Understanding her story | Gemini, then Groq | dialect keyword rules |
+| Spoken wording | Gemini, then Groq (matched scheme data only) | template sentences |
+| Haq's voice | Piper voices on the server (Hindi, English) | the device's own voice |
+| Read a paper | Gemini vision, then Groq vision | Tesseract text recognition |
+
+Eligibility, the ₹ total and the fee warning are always plain code, never AI.
+The small grey word after "what Haq heard" shows which listening engine was
+used (Groq / local / browser).
+
+## Other ways to open it
 
 - **On this computer:** open http://localhost:3000.
 - **On a phone on the same Wi-Fi:** put the computer's IP in `.env` as
@@ -32,20 +55,10 @@ few minutes. Then:
   scheme data, saved results, checklists and every voice clip it has played,
   so they work without internet.
 
-No `.env` file is needed. `.env.example` lists the optional settings.
+The phone needs nothing installed: Haq's voice comes from the server.
 
-Everything runs on the computer, so the phone needs nothing installed:
-
-| Part | How |
-|---|---|
-| Haq's voice | Piper voices on the server (Hindi and English) |
-| Listening | Whisper on the server, with noise filtering |
-| Understanding, questions, eligibility | Keywords and rules in the app |
-| Read a paper | Tesseract text recognition (Hindi and English): reads the top of the paper, dates, amounts, warns about OTP requests |
-
-**Optional:** a free Gemini or Groq key in `.env` makes Haq better at unusual
-answers and lets it explain papers instead of only reading them. Haq works
-fully without one.
+The prototype is a mobile web app. A phone number to call and WhatsApp voice
+notes (from the Round 1 idea) are planned future channels.
 
 Licences: the Hindi voice (priyamvada) is for non-commercial use only, which
 fits a competition demo; a real product needs another voice.

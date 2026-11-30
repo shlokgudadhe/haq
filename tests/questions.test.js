@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Conversation } from '../public/js/conversation.js';
 import { detectQuestion, withoutSchemeNames } from '../public/js/questions.js';
-import { checkAnswer } from '../api/converse.js';
+import { checkAnswer, ELIGIBILITY_CLAIM } from '../api/converse.js';
 
 const { schemes } = JSON.parse(readFileSync(new URL('./fixtures/schemes.json', import.meta.url), 'utf8'));
 const DEMO = 'Mera husband pichhle saal guzar gaya, do betiyan hain, ek chhathi class mein hai';
@@ -130,4 +130,30 @@ test('only answers that fit the question are accepted from the AI service', () =
   assert.equal(checkAnswer(42, 'age'), 42);
   assert.equal(checkAnswer('42', 'age'), null);
   assert.equal(checkAnswer('yes', 'change'), null);
+});
+
+test('with a language model, every reply is read by it first', async () => {
+  const seen = [];
+  const ask = async (said) => {
+    seen.push(said);
+    return said.includes('purana') ? { answer: 'yes', reply: { hi: 'ठीक है।', en: 'All right.' } } : null;
+  };
+  const c = make({ ask });
+  await c.hear(DEMO);
+  await c.hear('42');
+  await c.hear('haan');
+  const turn = await c.hear('haan ek purana sa card hai, pila wala');
+  assert.equal(c.fields.has_ration_card, true);
+  assert.match(said(turn), /ठीक है/);
+  assert.ok(seen.length >= 3);
+});
+
+test('a correction at the summary still works when a language model is set up', async () => {
+  const c = make({ ask: async (_said, ctx) => (ctx.field === 'confirm' ? { answer: 'no', reply: null } : null) });
+  await c.hear(DEMO);
+  for (const a of ['42', 'haan', 'haan', 'haan', 'nahi']) if (c.state !== 'confirm') await c.hear(a);
+  assert.equal(c.state, 'confirm');
+  await c.hear('nahi, umar 45 hai');
+  assert.equal(c.fields.age, 45);
+  assert.equal(c.state, 'confirm');
 });

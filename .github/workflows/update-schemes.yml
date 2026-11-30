@@ -37,7 +37,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GEMINI_MODELS: ${{ vars.GEMINI_MODELS }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GROQ_LLM_MODEL: ${{ vars.GROQ_LLM_MODEL }}
       - run: npm test
       - name: Open a pull request for review

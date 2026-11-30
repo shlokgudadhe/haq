@@ -3,7 +3,7 @@
 
 import { postHandler } from '../lib/http.js';
 import { env } from '../lib/llm.js';
-import { speechUrl, localTranscribe } from '../lib/speech.js';
+import { speechUrl, speechHealth, localTranscribe } from '../lib/speech.js';
 
 // Vocabulary hint only. No example facts, so noise cannot be "heard" as a story.
 const PROMPTS = {
@@ -28,23 +28,24 @@ export function assess(result) {
 }
 
 export default postHandler('transcribe', { perMinute: 15, perDay: 300, maxBytes: 4_000_000 }, async (body) => {
-  // Our own Whisper first (no account, nothing leaves the server); Groq if set up.
-  const engines = [];
-  if (speechUrl()) engines.push(localTranscribe);
-  if (process.env.GROQ_API_KEY) engines.push(groqTranscribe);
-  if (!engines.length) return { status: 503, error: 'not_configured' };
-
+  // Order: Groq Whisper (main, if a key is set) -> our own Whisper (only if it
+  // is healthy) -> the app then falls back to the browser's speech recognition.
   const mime = String(body.mime || '').split(';')[0];
   if (typeof body.audio !== 'string' || !body.audio || !EXT[mime]) return { status: 400, error: 'bad_audio' };
   const language = body.language === 'en' ? 'en' : 'hi';
   const audio = Buffer.from(body.audio, 'base64');
 
+  const engines = [];
+  if (process.env.GROQ_API_KEY) engines.push(['groq', groqTranscribe]);
+  if (speechUrl() && (await speechHealth()).stt) engines.push(['local', localTranscribe]);
+  if (!engines.length) return { status: 503, error: 'not_configured' };
+
   let status = 502;
-  for (const engine of engines) {
+  for (const [engine, run] of engines) {
     try {
-      return assess(await engine(audio, mime, language));
+      return { ...assess(await run(audio, mime, language)), engine };
     } catch (err) {
-      console.error('[transcribe]', err.message);
+      console.error('[transcribe]', engine, err.message);
       status = err.status || 502;
     }
   }

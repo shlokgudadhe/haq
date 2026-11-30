@@ -152,7 +152,8 @@ export function detectLanguage(text) {
 // ---------------------------------------------------------------- extraction
 
 const HUSBAND = words('husband|pati|patidev|aadmi|admi|mard|ghar wale|gharwale|ghar vale|shauhar|khasam|mister|पति|आदमी|मर्द|घर वाले|घरवाले|शौहर|खसम|हसबैंड|हस्बैंड|मिस्टर');
-const DIED = words('guzar gaye|guzar gaya|gujar gaye|gujar gaya|gujar gye|nahi rahe|nahin rahe|nahi raha|expire|expired|death|died|passed away|mar gaye|mar gaya|mar gya|chal base|chal basa|dehant|intkaal|inteqal|swargwas|swarg sidhar|khatam ho gaye|गुजर गए|गुजर गये|गुजर गया|नहीं रहे|नहीं रहा|एक्सपायर|डेथ|मर गए|मर गये|मर गया|चल बसे|चल बसा|देहांत|इंतकाल|स्वर्गवास|स्वर्ग सिधार|खत्म हो गए|निधन|मौत|maut');
+// Includes common speech-recognition mishearings ("उजर गए" for "गुज़र गए").
+const DIED = words('उजर गए|उजर गये|उजर गया|गुजार गए|गुजर गई|ujar gaye|guzar gaye|guzar gaya|gujar gaye|gujar gaya|gujar gye|nahi rahe|nahin rahe|nahi raha|expire|expired|death|died|passed away|mar gaye|mar gaya|mar gya|chal base|chal basa|dehant|intkaal|inteqal|swargwas|swarg sidhar|khatam ho gaye|गुजर गए|गुजर गये|गुजर गया|नहीं रहे|नहीं रहा|एक्सपायर|डेथ|मर गए|मर गये|मर गया|चल बसे|चल बसा|देहांत|इंतकाल|स्वर्गवास|स्वर्ग सिधार|खत्म हो गए|निधन|मौत|maut');
 const WIDOW = words('widow|vidhwa|vidhva|bewa|विधवा|बेवा');
 const OTHER_RELATIVE = words('father|mother|papa|pitaji|pita|mummy|maa|mata|bhai|brother|sister|behen|beta|bete|son|beti|daughter|sasur|saas|dada|dadi|पिता|पिताजी|पापा|मां|माता|मम्मी|भाई|बहन|बेटा|बेटे|बेटी|ससुर|सास|दादा|दादी');
 const SEPARATED = words('chhod diya|chod diya|chhod gaya|chhod gaye|chhod ke chale|talaq|talak|divorce|divorced|alag rehti|alag rahti|separated|छोड़ दिया|छोड़ गया|छोड़ गए|तलाक|अलग रहती|डिवोर्स');
@@ -172,8 +173,8 @@ const CHILD_MANY = words('bachche|bacche|bachchon|bacchon|bache|children|kids|�
 const NO_CHILDREN = words('bachche nahi|bacche nahi|koi bachcha nahi|koi baccha nahi|aulad nahi|no children|no child|बच्चे नहीं|कोई बच्चा नहीं|औलाद नहीं');
 const SCHOOL = words('school|skool|padhti|padhta|padhte|padhai|padh rahi|padh raha|studying|studies|स्कूल|पढ़ती|पढ़ता|पढ़ते|पढ़ाई|पढ़ रही|पढ़ रहा');
 
-const CLASS_WORD = words('class|kaksha|klas|std|standard|क्लास|कक्षा|दर्जा');
-const ORDINALS = ['pehli|pahli|पहली', 'doosri|dusri|दूसरी', 'teesri|tisri|तीसरी', 'chauthi|चौथी', 'paanchvi|panchvi|paanchvin|पांचवी|पांचवीं', 'chhathi|chhatthi|chathi|chati|छठी|छठवी', 'saatvi|satvi|saatvin|सातवी|सातवीं', 'aathvi|athvi|aathvin|आठवी|आठवीं', 'nauvi|navi|navmi|नौवी|नौवीं|नवी', 'dasvi|dasvin|दसवी|दसवीं', 'gyarahvi|ग्यारहवी|ग्यारहवीं', 'barahvi|baarahvi|बारहवी|बारहवीं'];
+const CLASS_WORD = words('class|kaksha|klas|std|standard|क्लास|कक्षा|दर्जा|खलास|कलास|किलास|क्लॉस');
+const ORDINALS = ['pehli|pahli|पहली', 'doosri|dusri|दूसरी', 'teesri|tisri|तीसरी', 'chauthi|चौथी', 'paanchvi|panchvi|paanchvin|पांचवी|पांचवीं', 'chhathi|chhatthi|chathi|chati|छठी|छठवी|छती|छटी|छत्ती', 'saatvi|satvi|saatvin|सातवी|सातवीं', 'aathvi|athvi|aathvin|आठवी|आठवीं', 'nauvi|navi|navmi|नौवी|नौवीं|नवी', 'dasvi|dasvin|दसवी|दसवीं', 'gyarahvi|ग्यारहवी|ग्यारहवीं', 'barahvi|baarahvi|बारहवी|बारहवीं'];
 const ORDINAL_MAP = new Map();
 ORDINALS.forEach((entry, i) => words(entry).forEach((w) => ORDINAL_MAP.set(w, i + 1)));
 
@@ -347,7 +348,9 @@ export function extractWithKeywords(text) {
     fields.marital_status = 'separated';
   } else if (has(norm, SINGLE)) {
     fields.marital_status = 'single';
-  } else if (has(norm, MARRIED) || has(norm, HUSBAND)) {
+  } else if (has(norm, MARRIED)) {
+    // Only an explicit "married". A husband merely mentioned stays unknown, so
+    // Haq asks; a misheard "guzar gaye" must not hide the widow pension.
     fields.marital_status = 'married';
   }
 

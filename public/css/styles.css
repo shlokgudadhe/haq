@@ -94,6 +94,8 @@ body[data-voice="listening"] #visual { outline: 8px solid var(--danger); outline
 #caption.long { font-size: 1.2rem; font-weight: 500; }
 #captionSmall { font-size: .85rem; color: var(--soft); max-width: 44ch; }
 #heard { color: var(--accent-dark); font-style: italic; }
+.demo-tag { font-size: .75rem !important; font-weight: 700; color: var(--danger); }
+#heard .engine { color: #77695b; font-style: normal; font-size: .75rem; }
 #heard:empty, #captionSmall:empty { display: none; }
 #schemeRow { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 #schemeRow:empty { display: none; }

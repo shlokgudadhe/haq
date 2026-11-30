@@ -102,3 +102,10 @@ test('"no children" means none, "children do not go to school" does not', () => 
   assert.deepEqual(extractWithKeywords('मेरे कोई बच्चे नहीं हैं').children, []);
   assert.equal(extractWithKeywords('mere bachche nahi padhte school mein').children.length, 2);
 });
+
+test('common mishearings from local speech recognition still work', () => {
+  const f = extractWithKeywords('मेरे पति पिछले साल उजर गए, मेरी तो बेटिया है, एक छती खलास में है।');
+  assert.equal(f.marital_status, 'widowed');
+  assert.equal(f.children[0].class, 6);
+  assert.equal(extractWithKeywords('mere husband kheti karte hain').marital_status, 'unknown');
+});

@@ -18,7 +18,13 @@ WORKDIR /app
 RUN pip install --no-cache-dir piper-tts==1.8.0 faster-whisper==1.2.1
 
 COPY download_models.py .
-RUN python download_models.py "$WHISPER_MODEL" "$VOICE_HI" "$VOICE_EN"
+RUN python download_models.py "$WHISPER_MODEL" "$VOICE_HI" "$VOICE_EN" && rm -rf /root/.cache/huggingface
+
+# av is pinned: version 16 and later removed an option faster-whisper 1.2.1
+# uses, which breaks listening.
+# If this download fails, the build still succeeds; the app then skips local
+# listening and uses Groq or the browser instead.
+RUN pip install --no-cache-dir --default-timeout=60 --retries 3 av==15.1.0 || echo "WARNING: av not pinned; local listening may fail"
 
 COPY server.py spoken.py paper.py test_speech.py ./
 RUN python -m unittest test_speech
