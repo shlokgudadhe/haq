@@ -29,11 +29,15 @@ export function paperText(doc) {
   doc = { ...doc, amount: doc.amount ? speakableMoney(doc.amount, 'hi') : null };
   const hi = [speakableMoney(doc.summary_spoken_hi, 'hi'), doc.action_needed];
   const en = [doc.display_en];
-  if (doc.deadline) {
-    hi.push(`आख़िरी तारीख़: ${doc.deadline}।`);
-    en.push(`Last date: ${doc.deadline}.`);
+  // Add the date and amount only if the explanation did not already say them.
+  const said = hi.join(' ');
+  const digits = (value) => String(value ?? '').replace(/\D/g, '');
+  const mentions = (value) => digits(value) && said.replace(/\D/g, ' ').split(' ').some((n) => n && digits(value).includes(n) && n.length >= 2);
+  if (doc.deadline && !said.includes(doc.deadline) && !said.includes(speakableMoney(doc.deadline, 'hi'))) {
+    hi.push(`आख़िरी तारीख़: ${speakableMoney(doc.deadline, 'hi')}।`);
+    en.push(`Last date: ${speakableMoney(doc.deadline, 'en')}.`);
   }
-  if (doc.amount) {
+  if (doc.amount && !mentions(doc.amount)) {
     hi.push(`रकम: ${doc.amount}।`);
     en.push(`Amount: ${doc.amount}.`);
   }

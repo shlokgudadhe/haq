@@ -8,8 +8,23 @@ const t = (hi, en) => ({ hi, en });
  * Money as printed on papers ("Rs.300/- to Rs.500/- per month") turned into
  * what a person would say in the chosen language.
  */
+const MONTHS = {
+  hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+};
+
+/** "15/12/2026" or "15-12-26" -> "15 दिसंबर 2026", as people say dates in India. */
+export function speakableDate(text, language = 'hi') {
+  const names = MONTHS[language === 'en' ? 'en' : 'hi'];
+  return String(text ?? '').replace(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b/g, (all, d, m, y) => {
+    const month = names[Number(m) - 1];
+    if (!month || Number(d) < 1 || Number(d) > 31) return all;
+    return `${Number(d)} ${month} ${y.length === 2 ? `20${y}` : y}`;
+  });
+}
+
 export function speakableMoney(text, language = 'hi') {
-  let out = String(text ?? '')
+  let out = speakableDate(String(text ?? ''), language)
     .replace(/(?:rs\.?|inr|रु\.?)\s*(?=\d)/gi, '₹')
     .replace(/(\d)\s*\/-/g, '$1')
     .replace(/(\d),(?=\d{2,3}\b)/g, '$1');
