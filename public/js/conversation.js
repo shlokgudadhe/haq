@@ -243,10 +243,9 @@ export class Conversation {
   }
 
   /** Nothing said for a while: repeat the question once, then wait. */
+  /** Nothing said: wait quietly. She taps the mic or types when ready. */
   silence() {
-    if (!this.question || this.silenced) return null;
-    this.silenced = true;
-    return this.turn([this.question.line], this.question.expect, { aside: true });
+    return null;
   }
 
   /** Audio was too noisy or unclear. */

@@ -81,9 +81,8 @@ test('after two unclear answers it offers tap buttons', async () => {
   assert.notEqual(turn.expect.field, 'age');
 });
 
-test('silence repeats the question only once', async () => {
+test('silence: Haq waits quietly and repeats nothing', () => {
   const c = make();
-  assert.ok(c.silence());
   assert.equal(c.silence(), null);
 });
 
