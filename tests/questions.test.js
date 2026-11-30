@@ -216,3 +216,23 @@ test('"ruko" pauses', async () => {
   const c = make();
   assert.deepEqual(await c.hear('ruko'), { pause: true });
 });
+
+test('asking for papers in her own words shows the picture list, even via the AI', async () => {
+  const ask = async () => ({ answer: null, reply: { hi: 'ये कागज़ लगेंगे।', en: 'These papers.' }, show: 'documents', scheme_id: 'widow_pension' });
+  const c = make({ ask });
+  await toResults(c);
+  const turn = await c.hear('mujhe kya kya kavijat lagenge is yojana ka labh uthane ke liye');
+  assert.ok(turn.messages.filter((m) => m.kind === 'doc').length >= 5);
+});
+
+test('the AI gets the recent conversation and the photographed paper', async () => {
+  let seen;
+  const c = make({ ask: async (_s, ctx) => { seen = ctx; return null; } });
+  c.note('her', 'mere pati nahi rahe');
+  c.paper = { type: 'Scheme page', said: 'Widow pension website' };
+  await c.hear(DEMO);
+  await c.hear('42');
+  await c.hear('is chitra mein kaunsi website hai');
+  assert.equal(seen.recent[0].text, 'mere pati nahi rahe');
+  assert.equal(seen.paper.type, 'Scheme page');
+});

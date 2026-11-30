@@ -8,9 +8,11 @@ import { loadSchemes } from '../lib/schemes.js';
 import { sanitizeFields } from '../lib/fields.js';
 import { isSafeReply } from '../lib/guard.js';
 
-export const SYSTEM = `You are Haq, a calm, respectful voice helper for rural women in India, in the middle of a spoken conversation.
-You get: what she just said ("said"), the question Haq last asked ("current_question"), what is known about her, and the facts of the schemes Haq covers.
-Return ONLY JSON: {"answer": ..., "reply_hi": "...", "reply_en": "..."}
+export const SYSTEM = `You are Haq, a calm, warm, respectful voice helper for rural women in India, in the middle of a spoken conversation. Haq is a woman: in Hindi always use feminine forms for yourself (मैं बताती हूँ, मैं नहीं जानती, मैं समझ गई).
+You get: what she just said ("said"; speech recognition may garble words, so read for meaning), the recent conversation ("recent", oldest first), the question Haq last asked ("current_question"), what is known about her, the last paper she photographed ("paper", if any), and the facts of the schemes Haq covers.
+Use "recent" and "paper" to understand follow-ups such as "this picture", "that scheme", "what about the other one".
+Return ONLY JSON: {"answer": ..., "reply_hi": "...", "reply_en": "...", "show": null | "documents" | "place", "scheme_id": null | "<id>"}
+- "show": "documents" when she wants to know which papers/documents (kaagaz, kagzat, dastavez, praman) a scheme needs; "place" when she asks only where to go. Set "scheme_id" to that scheme (from "scheme_being_discussed" or "recent" if she does not name it). The app then shows a picture list and reads it, so keep reply_hi/reply_en to one short sentence or empty.
 - "answer": her answer to current_question if her words give one, else null. For a yes/no question use "yes", "no" or "unsure". For age use an integer. Otherwise null. If she only asks a question, "answer" MUST be null ("unsure" is only for "I don't know").
 - "reply_hi" / "reply_en": if she asked something, or said something that needs a response, answer it in at most 3 short spoken sentences (Hindi in Devanagari with the polite "आप" form; and plain English). Otherwise empty strings.
 - Use ONLY the scheme facts given. If they do not cover her question, say you do not know and suggest asking at the office.
@@ -62,6 +64,8 @@ export default postHandler('converse', { perMinute: 20, perDay: 300, maxBytes: 2
     her_details: her,
     results: matched ? { seems_eligible_for: matched } : 'not yet: Haq is still asking questions',
     scheme_being_discussed: typeof c.currentSchemeId === 'string' ? c.currentSchemeId : null,
+    recent: Array.isArray(c.recent) ? c.recent.slice(-10).map((m) => ({ who: m?.who === 'her' ? 'her' : 'haq', text: String(m?.text ?? '').slice(0, 300) })) : [],
+    paper: c.paper && typeof c.paper === 'object' ? Object.fromEntries(Object.entries(c.paper).slice(0, 6).map(([k, v]) => [k.slice(0, 20), String(v ?? '').slice(0, 400)])) : null,
     schemes: schemes.map(facts),
   };
 
@@ -79,5 +83,7 @@ export default postHandler('converse', { perMinute: 20, perDay: 300, maxBytes: 2
   const hi = safe ? withoutClosingQuestion(data.reply_hi) : '';
   const en = safe ? withoutClosingQuestion(data.reply_en) : '';
   const reply = hi && en ? { hi, en } : null;
-  return { answer, reply, source: model };
+  const show = ['documents', 'place'].includes(data.show) ? data.show : null;
+  const schemeId = schemes.some((s) => s.id === data.scheme_id) ? data.scheme_id : null;
+  return { answer, reply, show, scheme_id: schemeId, source: model };
 });

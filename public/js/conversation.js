@@ -75,6 +75,33 @@ export class Conversation {
     this.focus = null;        // scheme she has turned the talk to
     this.back = null;         // where to return afterwards
     this.covered = new Set(); // schemes whose papers she has already heard
+    this.recent ??= [];       // the last lines of the conversation, for context
+    this.paper ??= null;      // what the last photographed paper said
+  }
+
+  /** Remember a line of the conversation so the AI can follow it. */
+  note(who, text) {
+    if (!text) return;
+    this.recent.push({ who, text: String(text).slice(0, 300) });
+    if (this.recent.length > 12) this.recent.shift();
+  }
+
+  /**
+   * What to say back: a picture list of papers, the place, or a spoken reply.
+   * The AI may choose the papers card; the papers themselves come from data.
+   */
+  replyMessages(help, said, question = detectQuestion(said)) {
+    const id = (help?.scheme_id && this.byId(help.scheme_id) ? help.scheme_id : null)
+      ?? this.namedScheme(said) ?? this.currentSchemeId()
+      ?? (this.match?.eligible.length === 1 ? this.match.eligible[0].scheme.id : null);
+    const scheme = id ? this.byId(id) : null;
+    const wantsPapers = help?.show === 'documents' || (!help?.show && (mentionsPapers(said) || question?.topic === 'documents'));
+    if (scheme && wantsPapers) {
+      this.covered.add(scheme.id);
+      return this.documentMessages(scheme);
+    }
+    if (scheme && help?.show === 'place') return [{ ...T.placeLine(scheme), kind: 'place' }];
+    return help?.reply ? [{ ...help.reply, kind: 'answer' }] : [];
   }
 
   byId(id) {
@@ -253,9 +280,13 @@ export class Conversation {
       lines = this.documentMessages(scheme);
     } else {
       const help = await this.askService(said);
-      const topic = question && question.topic !== 'unknown' ? question.topic : 'scheme';
-      const reply = help?.reply ?? answerQuestion({ topic, schemeId: scheme.id, pension: false }, this.context());
-      lines = [{ ...reply, kind: 'answer', schemeId: scheme.id }];
+      const shown = this.replyMessages(help ? { ...help, scheme_id: help.scheme_id ?? scheme.id } : null, said, question);
+      if (shown.length) lines = shown;
+      else {
+        const topic = question && question.topic !== 'unknown' ? question.topic : 'scheme';
+        const reply = answerQuestion({ topic, schemeId: scheme.id, pension: false }, this.context());
+        lines = [{ ...reply, kind: 'answer', schemeId: scheme.id }];
+      }
     }
     return this.ask_(T.askMore(scheme), { kind: 'yesno', field: 'topic' }, lines, { topic: true, focusId: scheme.id });
   }
@@ -304,6 +335,8 @@ export class Conversation {
       matchedIds: this.match ? this.match.eligible.map((e) => e.scheme.id) : null,
       totals: this.match ? { yearly: this.match.yearlyTotal, oneTime: this.match.oneTimeTotal } : null,
       currentSchemeId: current,
+      recent: this.recent.slice(-10),
+      paper: this.paper,
       field: this.question?.expect?.field ?? this.state,
       expectKind: this.question?.expect?.kind,
       question: this.question?.line,
@@ -326,8 +359,11 @@ export class Conversation {
   /** Answer her question, apply any answer she gave with it, and carry on. */
   async answer(question, said) {
     const help = await this.askService(said);
-    const reply = help?.reply ?? answerQuestion(question, this.context());
-    const before = reply ? [{ ...reply, kind: 'answer' }] : [];
+    let before = this.replyMessages(help, said, question);
+    if (!before.length) {
+      const reply = answerQuestion(question, this.context());
+      before = reply ? [{ ...reply, kind: 'answer' }] : [];
+    }
     const value = answerIn(help, said);
     if (value !== null) {
       const next = await this.dispatch(VALUE_TEXT[value] ?? String(value));
@@ -347,7 +383,7 @@ export class Conversation {
     if (this.state === 'confirm' && hasUsefulFields(facts)) return null;
     const help = await this.askService(said);
     if (!help) return null;
-    const reply = help.reply ? [{ ...help.reply, kind: 'answer' }] : [];
+    const reply = this.replyMessages(help, said);
     const value = answerIn(help, said);
     // Extra facts count only when she is answering: "BPL kya hota hai, samajh
     // nahi aaya" is a question and must not record "not BPL".
@@ -378,7 +414,8 @@ export class Conversation {
         return help.reply ? { ...next, messages: [{ ...help.reply, kind: 'answer' }, ...next.messages] } : next;
       }
     }
-    if (help.reply) return this.aside([{ ...help.reply, kind: 'answer' }]);
+    const shown = this.replyMessages(help, said);
+    if (shown.length) return this.aside(shown);
     return null;
   }
 

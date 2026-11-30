@@ -377,7 +377,7 @@ async function present(turn) {
       const rest = pending;
       turn = {
         ...turn,
-        messages: [...turn.messages.filter((m) => m.kind !== 'question'), ...rest.messages],
+        messages: [...turn.messages.filter((m) => m.kind !== 'question'), ...rest.messages.filter((m) => m.kind !== 'answer')],
         expect: rest.expect,
         stageResults: rest.results,
       };
@@ -445,6 +445,7 @@ async function present(turn) {
       pendingNumber: conversation.pendingNumber,
     });
     if (stageResults && message.kind === 'total') showSchemeRow(matchedSchemes(stageResults), language, (id) => openSheet([id], storage.result));
+    conversation.note('haq', replyText(message, language));
     await speaker.speak(replyText(message, language), language);
     node?.classList.remove('speaking');
   }
@@ -473,6 +474,7 @@ const matchedSchemes = (result) => result.schemeIds.map((id) => schemes.find((s)
 
 function heard(text, engine) {
   userBubble(text, engine);
+  conversation.note('her', text);
   return converse(() => conversation.hear(text));
 }
 
@@ -680,6 +682,8 @@ async function sendPhoto(file) {
   try {
     const doc = await api.readDocument(await shrink(file), 'image/jpeg');
     line = doc.readable ? { ...paperText(doc), kind: doc.scam_warning ? 'fee' : undefined } : T.LINES.paperUnreadable;
+    conversation.note('her', '[sent a photo of a paper]');
+    if (doc.readable) conversation.paper = { type: doc.doc_type, said: doc.display_en, action: doc.action_needed, deadline: doc.deadline, amount: doc.amount };
   } catch (err) {
     line = err.status === 503 ? T.LINES.paperNotSetUp : T.LINES.paperFailed;
   } finally {
