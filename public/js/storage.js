@@ -39,6 +39,16 @@ export const storage = {
     data.ticks = { ...data.ticks, [`${schemeId}:${docId}`]: on };
     write(data);
   },
+  /** Conversations, newest first, at most 20. */
+  get chats() {
+    return read().chats ?? [];
+  },
+  saveChat(chat) {
+    const data = read();
+    const others = (data.chats ?? []).filter((c) => c.id !== chat.id);
+    data.chats = [chat, ...others].slice(0, 20);
+    write(data);
+  },
   /** For shared phones: remove her details and checklist. */
   clear() {
     try {

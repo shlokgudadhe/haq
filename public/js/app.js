@@ -7,7 +7,7 @@ import { Speaker } from './speech.js';
 import { record, recognize, beep, canRecord, canRecognize } from './mic.js';
 import { showOnStage, showHeard, clearStage, showSchemeRow } from './stage.js';
 import { renderSheet, checkedLabel } from './sheet.js';
-import { renderPaper } from './paper.js';
+import { renderPaper, shrink, paperText } from './paper.js';
 import * as api from './api.js';
 import * as T from './templates.js';
 
@@ -16,7 +16,25 @@ const AUTO_LISTEN_LIMIT = 3;
 const EXAMPLE = 'मेरे husband पिछले साल गुज़र गए। मेरी दो बेटियाँ हैं, एक छठी class में है।';
 const EXAMPLE_ANSWERS = { age: 'बयालीस', confirmNumber: 'हाँ', marital_status: 'हाँ', has_ration_card: 'हाँ', bpl: 'हाँ', children: 'हाँ', pregnant: 'नहीं', confirm: 'हाँ, सही है', sheet: 'हाँ' };
 
+const SUGGESTIONS = {
+  hi: ['मेरे पति नहीं रहे, मुझे क्या मिल सकता है?', 'मैं गर्भवती हूँ', 'बेटी की पढ़ाई के लिए मदद', 'मेरी उम्र 65 साल है'],
+  en: ['My husband passed away. What help can I get?', 'I am pregnant', 'Help for my daughter’s school', 'I am 65 years old'],
+};
+
 const UI = {
+  welcome: ['नमस्ते, मैं हक़ हूँ', 'Namaste, I am Haq'],
+  welcomeSub: ['अपने घर के बारे में बोलिए। मैं बताऊँगी कि कौन सी सरकारी योजना आपकी है, कौन से कागज़ लगेंगे और कहाँ जाना है।', 'Tell me about your family. I will tell you which government schemes are yours, which papers you need and where to go.'],
+  tapToTalk: ['बात शुरू करें', 'Start talking'],
+  orSay: ['या ऐसे बोलिए', 'or say'],
+  chats: ['बातचीत', 'Conversations'],
+  newChat: ['नई बातचीत', 'New conversation'],
+  noChats: ['अभी कोई पुरानी बातचीत नहीं है।', 'No earlier conversations yet.'],
+  slowSpeech: ['धीरे बोलें', 'Speak slowly'],
+  photoSent: ['काग़ज़ की फोटो', 'Photo of a paper'],
+  readingPaper: ['कागज़ पढ़ रही हूँ…', 'Reading the paper…'],
+  listenDocs: ['कागज़ सुनिए', 'Hear the papers'],
+  fullList: ['सूची और PDF', 'List and PDF'],
+  writeHere: ['लिखिए या माइक दबाइए…', 'Type, or press the mic…'],
   tap: ['बोलने के लिए दबाइए', 'Press to speak'],
   listening: ['अब बोलिए, मैं सुन रही हूँ', 'Speak now, I am listening'],
   thinking: ['सोच रही हूँ…', 'Thinking…'],
@@ -69,6 +87,8 @@ let current = null;         // { turn, index } while Haq is speaking
 let pending = null;         // what she had not heard yet when she interrupted
 let stash = null;           // the main story, set aside while she follows a topic
 let paused = false;
+let chatLog = null;         // the conversation being saved: { id, title, date, entries }
+let readOnly = false;       // showing an old conversation
 
 const t = (key) => UI[key][settings.language === 'en' ? 1 : 0];
 const replyText = (line, language) => (language === 'en' ? line.en : line.hi);
@@ -110,6 +130,7 @@ function takeOver() {
 
 function show(view) {
   $('main').scrollTop = 0;
+  closeDrawer();
   for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== view;
   $('#dock').hidden = view !== 'talk';
   $('#homeButton').hidden = view === 'home';
@@ -117,14 +138,7 @@ function show(view) {
 }
 
 function goHome() {
-  takeOver();
-  demo = false;
-  busy = false;
-  pending = null;
-  stash = null;
-  setStatus('idle');
-  $('#savedButton').hidden = !storage.result?.schemeIds?.length;
-  show('home');
+  newChat();
 }
 
 function setStatus(status) {
@@ -145,25 +159,79 @@ function setStatus(status) {
   }
 }
 
-function addBubble(node) {
+function addBubble(node, entry) {
+  $('#empty')?.remove();
   $('#chat').append(node);
-  if (!$('#chat').hidden) node.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  requestAnimationFrame(() => node.scrollIntoView({ behavior: 'smooth', block: 'end' }));
+  if (entry) remember(entry);
   return node;
 }
 
+// ---- conversation history, kept on this phone only
+
+function remember(entry) {
+  if (readOnly || !chatLog) return;
+  chatLog.entries.push(entry);
+  if (!chatLog.title && entry.r === 'user') chatLog.title = entry.text.slice(0, 60);
+  storage.saveChat(chatLog);
+}
+
+function renderEntry(entry, language) {
+  if (entry.r === 'user') return el('div', { class: 'bubble user' }, el('p', {}, entry.text));
+  if (entry.r === 'photo') return el('div', { class: 'bubble user photo' }, el('span', { class: 'photo-tag' }, icon('camera'), t('photoSent')));
+  if (entry.r === 'results') return resultsBlock(entry.results, language);
+  if (entry.r === 'docs') {
+    const card = docCard(entry.title, language);
+    entry.items.forEach((m) => addDoc(card, m, language));
+    return card;
+  }
+  return haqBubble(entry.m, language);
+}
+
+const AVATAR = () => el('span', { class: 'avatar', 'aria-hidden': 'true' }, 'ह');
+
 function haqBubble(message, language) {
-  const iconName = { doc: 'document', place: 'office', total: 'rupee', fee: 'shield', scheme: 'rupee' }[message.kind];
+  const iconName = { place: 'office', fee: 'shield' }[message.kind];
   return el(
-    'div', { class: `bubble haq ${message.kind ?? ''}` },
-    message.kind === 'doc' ? el('img', { class: 'doc-picture', src: `icons/docs/${message.icon}`, alt: '', width: 56, height: 56 }) : iconName ? icon(iconName) : null,
-    bilingual(message, language),
-    button('speaker', null, () => say(message, language), { class: 'speak', 'aria-label': 'Replay' }),
+    'div', { class: `msg haq ${message.kind ?? ''}` },
+    AVATAR(),
+    el('div', { class: 'msg-body' },
+      iconName ? el('span', { class: 'msg-icon' }, icon(iconName)) : null,
+      bilingual(message, language),
+      button('speaker', null, () => say(message, language), { class: 'speak mini', 'aria-label': 'Replay' })),
   );
+}
+
+/** A picture checklist inside the chat; Haq reads each paper as it appears. */
+function docCard(title, language) {
+  return el('div', { class: 'msg haq docs' }, AVATAR(),
+    el('div', { class: 'doc-card' },
+      el('p', { class: 'doc-title' }, title ? replyText(title, language) : ''),
+      el('ol', { class: 'doc-list' })));
+}
+
+function addDoc(card, message, language) {
+  const name = replyText(message, language).replace(/^[^:]+:\s*/, '').replace(/[।.]$/, '');
+  const item = el('li', {},
+    el('img', { src: `icons/docs/${message.icon}`, alt: '', width: 44, height: 44 }),
+    el('span', {}, name),
+    button('speaker', null, () => say(message, language), { class: 'speak mini', 'aria-label': `Read: ${name}` }));
+  card.querySelector('.doc-list').append(item);
+  return item;
 }
 
 function userBubble(text, engine) {
   showHeard(text, engine);
-  return addBubble(el('div', { class: 'bubble user' }, el('p', {}, text)));
+  return addBubble(el('div', { class: 'bubble user' }, el('p', {}, text)), { r: 'user', text });
+}
+
+/** Haq reads one scheme's papers inside the chat, then carries on. */
+function hearPapers(scheme) {
+  if (busy) return;
+  interrupt();
+  takeOver();
+  const { state, language, question } = conversation;
+  present({ messages: conversation.documentMessages(scheme), expect: question?.expect ?? { kind: 'free' }, aside: true, state, language });
 }
 
 /** ₹ banner, one card per scheme, and the anti-middleman strip. */
@@ -192,7 +260,9 @@ function resultsBlock(result, language, messages = {}) {
         el('h2', {}, pick(scheme.name_hi, scheme.name_en)),
         button('speaker', null, () => say(text, language), { class: 'speak', 'aria-label': `Read: ${scheme.name_en}` })),
       el('p', {}, pick(scheme.benefit_hi, scheme.benefit_en)),
-      button('document', pick(...UI.docs), () => openSheet([scheme.id], result), { class: 'btn' }),
+      el('div', { class: 'card-actions' },
+        button('speaker', pick(...UI.listenDocs), () => hearPapers(scheme), { class: 'btn primary' }),
+        button('document', pick(...UI.fullList), () => openSheet([scheme.id], result), { class: 'btn' })),
       el('p', { class: 'checked' }, icon('calendar'), `${checkedLabel(scheme)} · `,
         el('a', { href: scheme.source_url, target: '_blank', rel: 'noopener' }, 'Source')),
     );
@@ -236,7 +306,7 @@ function renderTaps() {
       taps.append(button('keyboard', null, () => toggleType(true), { class: 'tap', 'aria-label': 'Type a number' }));
     }
   }
-  if (expect.kind === 'free' || expect.kind === 'text') $('#typeForm').hidden = false;
+
 }
 
 function toggleType(open = $('#typeForm').hidden) {
@@ -331,6 +401,9 @@ async function present(turn) {
   }
 
   let block = null;
+  let docs = null;
+  let docsEntry = null;
+  if (turn.results?.schemeIds.length) remember({ r: 'results', results: turn.results });
   const stageResults = turn.results ?? turn.stageResults;
   setStatus('speaking');
   for (const [index, message] of turn.messages.entries()) {
@@ -340,12 +413,29 @@ async function present(turn) {
     if (mark) document.querySelectorAll('.scheme-chip').forEach((c) => c.classList.toggle('on', c.dataset.scheme === mark));
     let node;
     const inBlock = turn.results?.schemeIds.length && (message.kind === 'total' || message.kind === 'fee');
+    const next = turn.messages[index + 1];
     if (inBlock) {
       if (!block) block = addBubble(resultsBlock(turn.results, language, Object.fromEntries(turn.messages.filter((m) => m.kind).map((m) => [m.kind, m]))));
       node = block.querySelector(`[data-kind="${message.kind}"]`);
       node?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else if (message.kind === 'doc') {
+      if (!docs) {
+        docs = addBubble(docCard(null, language));
+        docsEntry = { r: 'docs', title: null, items: [] };
+        remember(docsEntry);
+      }
+      node = addDoc(docs, message, language);
+      docsEntry.items.push(message);
+      node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else if (!message.kind && next?.kind === 'doc') {
+      // "Take these papers for…" becomes the title of the paper card.
+      docs = addBubble(docCard(message, language));
+      docsEntry = { r: 'docs', title: message, items: [] };
+      remember(docsEntry);
+      node = docs.querySelector('.doc-title');
     } else {
-      node = addBubble(haqBubble(message, language));
+      docs = null;
+      node = addBubble(haqBubble(message, language), { r: 'haq', m: message });
     }
     node?.classList.add('speaking');
     showOnStage(message, language, {
@@ -363,7 +453,7 @@ async function present(turn) {
 
   setStatus('idle');
   renderTaps();
-  if (turn.recalled) addBubble(button('document', t('docs'), () => openSheet([turn.recalled]), { class: 'btn primary' }));
+
   if (turn.openSheet) return openSheet(turn.openSheet, storage.result);
   if (demo) return continueDemo(turn, mine);
   return autoListen(mine, turn);
@@ -488,7 +578,7 @@ async function listenWithBrowser(mine) {
 /** Voice is not possible right now: show a big box to type in. */
 function typeOnly(line) {
   setStatus('idle');
-  addBubble(haqBubble(line, conversation.language));
+  addBubble(haqBubble(line, conversation.language), { r: 'haq', m: line });
   showOnStage(line, conversation.language);
   expect = { ...expect, taps: true };
   renderTaps();
@@ -509,30 +599,130 @@ function newConversation() {
   });
 }
 
-function startTalk() {
+/** A fresh conversation: the welcome screen, nothing said yet. */
+function newChat() {
   takeOver();
+  demo = false;
   busy = false;
   pending = null;
   stash = null;
-  newConversation();
   typing = false;
-  $('#chat').replaceChildren();
-  $('#typeForm').hidden = true;
+  readOnly = false;
+  newConversation();
+  chatLog = { id: Date.now().toString(36), title: '', date: new Date().toISOString(), entries: [] };
+  $('#chat').replaceChildren(emptyState());
+  $('#typeInput').value = '';
   clearStage();
-  showHistory(false);
   show('talk');
+  setStatus('idle');
+}
+
+function emptyState() {
+  const language = settings.language;
+  return el('div', { id: 'empty' },
+    el('div', { class: 'orb-wrap' }, button('mic', null, () => startVoice(), { class: 'orb', id: 'startOrb', 'aria-label': t('tapToTalk') })),
+    el('h1', {}, t('welcome')),
+    el('p', { class: 'lede' }, t('welcomeSub')),
+    el('p', { class: 'or' }, t('orSay')),
+    el('div', { class: 'suggest' }, ...SUGGESTIONS[language === 'en' ? 'en' : 'hi'].map((s) =>
+      el('button', { type: 'button', class: 'chip', onclick: () => startWith(s) }, s))),
+    el('div', { class: 'quick' },
+      button('camera', t('paper'), () => pickPhoto(), { class: 'quick-btn' }),
+      button('play', t('example'), () => startDemo(), { class: 'quick-btn' })));
+}
+
+/** Begin the conversation if it has not begun; returns the greeting turn, or null. */
+function begin() {
+  if (conversation.question) return null;
   return conversation.start();
 }
 
 async function startVoice() {
   demo = false;
-  await present(startTalk());
+  const greeting = begin();
+  if (greeting) return present(greeting);
+  return listen();
+}
+
+/** A suggestion was tapped: the same as saying it. */
+function startWith(text) {
+  begin();
+  takeOver();
+  heard(text, 'typed');
 }
 
 async function startDemo() {
-  const turn = startTalk();
+  newChat();
   demo = true;
-  await present(turn);
+  await present(begin());
+}
+
+// ---- photo of a paper, inside the conversation
+
+function pickPhoto() {
+  if (!api.services.vision) {
+    begin();
+    return present({ messages: [T.LINES.paperNotSetUp], expect: conversation.question?.expect ?? { kind: 'free' }, aside: true, state: conversation.state, language: conversation.language });
+  }
+  $('#photoInput').click();
+}
+
+async function sendPhoto(file) {
+  interrupt();
+  takeOver();
+  begin();
+  const url = URL.createObjectURL(file);
+  addBubble(el('div', { class: 'bubble user photo' }, el('img', { src: url, alt: t('photoSent') })), { r: 'photo' });
+  const wait = addBubble(el('div', { class: 'msg haq' }, AVATAR(), el('div', { class: 'msg-body' }, el('p', { class: 'thinking' }, t('readingPaper')))));
+  busy = true;
+  setStatus('thinking');
+  let line;
+  try {
+    const doc = await api.readDocument(await shrink(file), 'image/jpeg');
+    line = doc.readable ? { ...paperText(doc), kind: doc.scam_warning ? 'fee' : undefined } : T.LINES.paperUnreadable;
+  } catch (err) {
+    line = err.status === 503 ? T.LINES.paperNotSetUp : T.LINES.paperFailed;
+  } finally {
+    busy = false;
+    wait.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  const { question, state, language } = conversation;
+  return present({ messages: [line], expect: question?.expect ?? { kind: 'free' }, aside: true, state, language });
+}
+
+// ---- drawer: earlier conversations
+
+function openDrawer() {
+  const list = storage.chats;
+  $('#chatList').replaceChildren(...(list.length ? list.map((c) =>
+    el('button', { type: 'button', class: `chat-item${c.id === chatLog?.id ? ' on' : ''}`, onclick: () => openChat(c.id) },
+      el('span', { class: 'chat-title' }, c.title || '…'),
+      el('span', { class: 'chat-date' }, new Date(c.date).toLocaleDateString(settings.language === 'en' ? 'en-IN' : 'hi-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })))) : [el('p', { class: 'muted' }, t('noChats'))]));
+  $('#drawer').hidden = false;
+  $('#scrim').hidden = false;
+}
+
+function closeDrawer() {
+  $('#drawer').hidden = true;
+  $('#scrim').hidden = true;
+}
+
+/** Show an earlier conversation; speaking again starts a new one from it. */
+function openChat(id) {
+  const saved = storage.chats.find((c) => c.id === id);
+  if (!saved) return;
+  newChat();
+  readOnly = true;
+  chatLog = saved;
+  const language = settings.language;
+  $('#chat').replaceChildren(...saved.entries.map((e) => renderEntry(e, language)).filter(Boolean));
+  const result = [...saved.entries].reverse().find((e) => e.r === 'results')?.results;
+  conversation.saved = result ?? storage.result;
+  conversation.state = 'done';
+  conversation.question = { line: T.LINES.end, expect: { kind: 'free' } };
+  readOnly = false;
+  requestAnimationFrame(() => $('#chat').lastElementChild?.scrollIntoView({ block: 'end' }));
 }
 
 /** Scripted answers, so the whole flow works in a noisy room or without a mic. */
@@ -564,6 +754,7 @@ async function continueDemo(turn, mine) {
 function showSaved() {
   const result = storage.result;
   if (!result?.schemeIds?.length) return;
+  if (storage.chats.length) return openChat(storage.chats[0].id);
   takeOver();
   newConversation();
   conversation.state = 'done';
@@ -585,20 +776,16 @@ function showSaved() {
 // ---------------------------------------------------------------- set-up
 
 /** The written transcript is optional; the voice stage is the main screen. */
-function showHistory(open) {
-  $('#chat').hidden = !open;
-  $('#stage').hidden = open;
-  $('#historyToggle').setAttribute('aria-expanded', String(open));
-  const label = $('#historyToggle [data-ui]');
-  label.dataset.ui = open ? 'hideText' : 'showText';
-  label.textContent = t(label.dataset.ui);
+function showHistory() {
+  $('#chat').hidden = false;
 }
 
 function applyLanguage() {
   const english = settings.language === 'en';
   document.documentElement.lang = english ? 'en' : 'hi';
   for (const node of document.querySelectorAll('[data-ui]')) node.textContent = t(node.dataset.ui);
-  $('#typeInput').placeholder = t('typeHere');
+  $('#typeInput').placeholder = t('writeHere');
+  if ($('#empty')) $('#empty').replaceWith(emptyState());
   $('#langHi').setAttribute('aria-pressed', String(!english));
   $('#langEn').setAttribute('aria-pressed', String(english));
   $('#slow').setAttribute('aria-pressed', String(settings.slow));
@@ -665,6 +852,16 @@ async function init() {
     present({ replay: true });
   };
   $('#pause').onclick = () => togglePause();
+  $('#menuButton').onclick = () => openDrawer();
+  $('#scrim').onclick = () => closeDrawer();
+  $('#newChat').onclick = () => newChat();
+  $('#drawerNew').onclick = () => newChat();
+  $('#cameraButton').onclick = () => pickPhoto();
+  $('#photoInput').onchange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) sendPhoto(file);
+  };
   // The big picture is also a microphone: tap anywhere on it to talk or interrupt.
   $('#visual').onclick = () => listen();
   $('#keyboard').onclick = () => {
@@ -712,11 +909,11 @@ async function init() {
   document.addEventListener('pointerdown', () => speaker.unlock(), { once: true, capture: true });
 
   // Buttons start working once the data is here.
-  $('#mic').onclick = () => listen();
+  $('#mic').onclick = () => (conversation?.question ? listen() : startVoice());
   $('#startButton').onclick = startVoice;
   $('#exampleButton').onclick = startDemo;
   for (const id of ['startButton', 'exampleButton', 'paperButton', 'savedButton']) $(`#${id}`).disabled = false;
-  goHome();
+  newChat();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn(e.message));
 }
 

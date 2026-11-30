@@ -5,7 +5,7 @@ import { el, button, icon, bilingual } from './ui.js';
 import * as api from './api.js';
 import * as T from './templates.js';
 
-async function shrink(file, max = 1600) {
+export async function shrink(file, max = 1600) {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();

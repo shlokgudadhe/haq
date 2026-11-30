@@ -54,6 +54,6 @@ export function button(iconName, label, onclick, extra = {}) {
 
 /** Text in her language first, the other language smaller underneath. */
 export function bilingual(text, language) {
-  const [main, other] = language === 'en' ? ['en', 'hi'] : ['hi', 'en'];
-  return el('div', { class: 'bi' }, el('p', { class: 'main', lang: main }, text[main]), el('p', { class: 'other', lang: other }, text[other]));
+  const main = language === 'en' ? 'en' : 'hi';
+  return el('div', { class: 'bi' }, el('p', { class: 'main', lang: main }, text[main]));
 }
