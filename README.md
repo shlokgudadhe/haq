@@ -127,19 +127,17 @@ Safety rules built into the code:
 - Audio and photos are not stored. Her details stay in the browser and can be
   deleted from the home screen.
 
-## Demo script
+## Try it
 
-1. **Try an example** plays a whole conversation, with no microphone needed.
-2. Live: tap once and say *"Mera husband pichhle saal guzar gaya, do betiyan
-   hain, ek chhathi class mein hai."*
-3. Show the ₹ amount, the three schemes, the spoken fee warning, and the
-   checklist with picture and speaker buttons. Download the PDF.
-4. **Have a paper read**: photograph a printed letter (needs a key).
-5. Play background noise and watch the level meter and warning (needs the Groq
-   key; the meter is not shown with browser speech recognition).
+1. Tap the big microphone and say, for example: *"Mere pati pichhle saal guzar
+   gaye, do betiyan hain, ek chhathi class mein padhti hai."*
+2. Answer a few short questions, or ask your own at any time ("BPL kya hota hai?").
+3. Hear the schemes, the ₹ amount, the papers to carry and where to go.
+4. Send a photo of a notice with the camera button to hear what it says.
+5. No microphone? Tap **एक उदाहरण देखिए** to play a whole conversation.
 
-Judges may ask about phone calls and WhatsApp (named in the Round 1 idea): this
-prototype is a mobile web app, and those channels are future work.
+This prototype is a mobile web app. A phone number to call and WhatsApp voice
+notes are planned future channels.
 
 ## Tests
 
