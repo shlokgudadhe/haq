@@ -242,7 +242,6 @@ export class Conversation {
     return this.hear(value === 'yes' ? 'haan' : value === 'no' ? 'nahi' : String(value));
   }
 
-  /** Nothing said for a while: repeat the question once, then wait. */
   /** Nothing said: wait quietly. She taps the mic or types when ready. */
   silence() {
     return null;
