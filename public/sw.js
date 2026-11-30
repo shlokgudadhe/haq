@@ -1,7 +1,7 @@
 // Keeps the app, scheme data, checklists and Haq's voice available without
 // internet. Bump VERSION when files are added to or removed from SHELL.
 
-const VERSION = 'haq-v10';
+const VERSION = 'haq-v11';
 // Voice clips are kept across app updates; "Delete my data" clears them.
 const VOICE = 'haq-voice-v1';
 const VOICE_LIMIT = 400;

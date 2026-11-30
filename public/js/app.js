@@ -354,6 +354,8 @@ function togglePause() {
   paused = false;
   if (pending) return resume();
   const { question, state, language } = conversation;
+  // After the end there is nothing to repeat: just listen.
+  if (state === 'done') return listen();
   if (question) return present({ messages: [question.line], expect: question.expect, aside: true, state, language });
   setStatus('idle');
 }
@@ -730,7 +732,7 @@ function openChat(id) {
   const result = [...saved.entries].reverse().find((e) => e.r === 'results')?.results;
   conversation.saved = result ?? storage.result;
   conversation.state = 'done';
-  conversation.question = { line: T.LINES.end, expect: { kind: 'free' } };
+  conversation.question = { line: { ...T.LINES.anythingElse, kind: 'question' }, expect: { kind: 'free' } };
   readOnly = false;
   requestAnimationFrame(() => $('#chat').lastElementChild?.scrollIntoView({ block: 'end' }));
 }
@@ -768,7 +770,7 @@ function showSaved() {
   takeOver();
   newConversation();
   conversation.state = 'done';
-  conversation.question = { line: T.LINES.end, expect: { kind: 'free' } };
+  conversation.question = { line: { ...T.LINES.anythingElse, kind: 'question' }, expect: { kind: 'free' } };
   $('#chat').replaceChildren();
   $('#typeForm').hidden = true;
   clearStage();

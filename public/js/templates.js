@@ -43,6 +43,7 @@ export const LINES = {
     'ध्यान दीजिए, ये रकमें अभी नमूना आंकड़े हैं, पक्की नहीं।',
     'Please note: these amounts are demo figures, not yet verified.',
   ),
+  anythingElse: t('और कुछ पूछना है? किसी योजना, कागज़ या जगह के बारे में पूछिए।', 'Anything else? Ask about any scheme, paper or place.'),
   goAhead: t('जी, पूछिए।', 'Yes, please ask.'),
   backNow: t('ठीक है, अब वापस वहीं से।', 'All right, back to where we were.'),
   describeAgain: t('अब अपने बारे में बताइए: घर में क्या हुआ है?', 'Now tell me about yourself: what has happened in your family?'),

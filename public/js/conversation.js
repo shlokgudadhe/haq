@@ -20,6 +20,12 @@ export const MAX_QUESTIONS = 4;
 const FACT_KEYS = ['age', 'marital_status', 'children', 'pregnant', 'has_ration_card', 'bpl'];
 const VALUE_TEXT = { yes: 'haan', no: 'nahi', unsure: 'pata nahi' };
 
+/** A stray sound such as "झाल.": one short word that means nothing here. */
+function isNoise(said) {
+  const word = said.replace(/[^\p{L}\p{M}\p{N}\s]/gu, '').trim();
+  return !word.includes(' ') && word.length <= 4 && parseYesNo(word) === null && parseNumber(word) === null && !isPauseCommand(word) && !isMoveOn(word) && !isRepeatCommand(word) && !namedSchemes(word).ids.length && !namedSchemes(word).pension;
+}
+
 /** Short yes/no/number answers that rules understand reliably. */
 function isPlainAnswer(said) {
   const short = said.split(/\s+/).length <= 3 && !detectQuestion(said);
@@ -148,7 +154,7 @@ export class Conversation {
 
   async hear(text) {
     const said = String(text ?? '').trim();
-    if (!said) return this.notHeard();
+    if (!said || isNoise(said)) return this.notHeard();
     if (isPauseCommand(said)) return { pause: true };
     if (isRepeatCommand(said)) return { replay: true };
 
@@ -326,7 +332,7 @@ export class Conversation {
     }
     if (back.state === 'done') {
       this.question = back.question;
-      return this.turn([T.LINES.end], { kind: 'free' }, extra);
+      return this.turn([T.LINES.anythingElse], { kind: 'free' }, extra);
     }
     return this.ask_(back.question.line, back.question.expect, [T.LINES.backNow], extra);
   }
@@ -562,7 +568,7 @@ export class Conversation {
 
     if (!eligible.length) {
       this.state = 'done';
-      this.question = { line: T.LINES.end, expect: { kind: 'free' } };
+      this.question = { line: { ...T.LINES.anythingElse, kind: 'question' }, expect: { kind: 'free' } };
       return this.turn([T.LINES.noMatch, unsure, T.LINES.end], { kind: 'free' }, { results: this.snapshot() });
     }
 
@@ -628,7 +634,7 @@ export class Conversation {
     const answer = parseYesNo(text);
     if (answer === null) return this.unclear();
     this.state = 'done';
-    this.question = { line: T.LINES.end, expect: { kind: 'free' } };
+    this.question = { line: { ...T.LINES.anythingElse, kind: 'question' }, expect: { kind: 'free' } };
     const extra = answer === 'yes' ? { openSheet: this.match.eligible.map((e) => e.scheme.id) } : {};
     return this.turn([T.LINES.end], { kind: 'free' }, { ...extra, ended: true });
   }
@@ -637,7 +643,7 @@ export class Conversation {
     const scheme = this.byId(id);
     this.state = 'done';
     const fee = T.feeLine([scheme]);
-    this.question = { line: T.LINES.end, expect: { kind: 'free' } };
+    this.question = { line: { ...T.LINES.anythingElse, kind: 'question' }, expect: { kind: 'free' } };
     return this.turn([...this.documentMessages(scheme), { ...fee, kind: 'fee' }], { kind: 'free' }, { recalled: id });
   }
 
@@ -655,8 +661,8 @@ export class Conversation {
       this.restart();
       return this.onDescribe(text);
     }
-    this.question = { line: T.LINES.end, expect: { kind: 'free' } };
-    return this.turn([T.LINES.offTopic, T.LINES.end], { kind: 'free' }, { unclear: true });
+    this.question = { line: { ...T.LINES.anythingElse, kind: 'question' }, expect: { kind: 'free' } };
+    return this.turn([T.LINES.anythingElse], { kind: 'free' }, { unclear: true });
   }
 
   /** What gets saved on her phone. */
