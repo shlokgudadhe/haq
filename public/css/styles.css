@@ -240,3 +240,9 @@ body[data-voice="listening"] #live { display: flex; }
   .sheet-card { break-after: page; border: 0; }
   .sheet-card:last-child { break-after: auto; }
 }
+
+/* While Haq reads the money card, keep its text white and glow the card instead. */
+.banner.speaking .bi .main, .banner .speaking .main, .banner.speaking > span { color: #fff; }
+.banner.speaking { outline: 4px solid #fff; outline-offset: -6px; box-shadow: 0 0 0 4px var(--glow); }
+.fee-strip.speaking .bi .main { color: var(--rose); }
+.fee-strip.speaking { box-shadow: 0 0 0 4px rgb(208 40 79 / .25); }
