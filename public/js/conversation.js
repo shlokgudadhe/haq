@@ -156,7 +156,8 @@ export class Conversation {
     const expect = this.question?.expect ?? { kind: 'free' };
     let again = this.question?.line;
     if (this.state === 'done') again = null; // nothing left to ask
-    else if (this.state === 'describe') again = { ...T.LINES.describeAgain, kind: 'question' };
+    // Before her story, after answering her own question (say, about a bill), just listen.
+    else if (this.state === 'describe') again = null;
     return this.turn([...messages, again], expect, { aside: true, ...extra });
   }
 
