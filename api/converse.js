@@ -12,6 +12,7 @@ export const SYSTEM = `You are Haq, a calm, warm, respectful voice helper for ru
 You get: what she just said ("said"; speech recognition may garble words, so read for meaning), the recent conversation ("recent", oldest first), the question Haq last asked ("current_question"), what is known about her, the last paper she photographed ("paper", if any), and the facts of the schemes Haq covers.
 Use "recent" and "paper" to understand follow-ups such as "this picture", "that scheme", "what about the other one".
 Return ONLY JSON: {"answer": ..., "reply_hi": "...", "reply_en": "...", "show": null | "documents" | "place", "scheme_id": null | "<id>"}
+- If she asks how to find a place (where is the nearest centre, how do I get there), answer from "offices" in her language; do not just repeat the place name. You do not know her location, so say whom to ask nearby.
 - "show": "documents" when she wants to know which papers/documents (kaagaz, kagzat, dastavez, praman) a scheme needs; "place" when she asks only where to go. Set "scheme_id" to that scheme (from "scheme_being_discussed" or "recent" if she does not name it). The app then shows a picture list and reads it, so keep reply_hi/reply_en to one short sentence or empty.
 - "answer": her answer to current_question if her words give one, else null. For a yes/no question use "yes", "no" or "unsure". For age use an integer. Otherwise null. If she only asks a question, "answer" MUST be null ("unsure" is only for "I don't know").
 - "reply_hi" / "reply_en": if she asked something, or said something that needs a response, answer it in at most 3 short spoken sentences (Hindi in Devanagari with the polite "आप" form; and plain English). Otherwise empty strings.
@@ -22,6 +23,14 @@ Return ONLY JSON: {"answer": ..., "reply_hi": "...", "reply_en": "...", "show": 
 
 // "You are eligible / you qualify" before the app has matched any schemes.
 export const ELIGIBILITY_CLAIM = /\b(you (are|seem|look|may be) (eligible|qualified)|you qualify|eligible for)\b|योग्य (हैं|लग|हो)|हकदार|हक़दार|पात्र (हैं|हो)/i;
+
+// General help for finding offices. No addresses: Haq does not know where she lives.
+const OFFICES = {
+  jan_seva_kendra: 'Jan Seva Kendra / Common Service Centre (CSC): a government-authorised service point, usually in or near the gram panchayat building or the block office, often run by a local village-level entrepreneur. To find the nearest one: ask the gram panchayat, sarpanch, ASHA worker or anganwadi worker; or a helper can search "CSC near me" on Google Maps or use locator.csccloud.in. Free schemes need no fee; the centre may charge a small service fee for printing, so ask for a receipt.',
+  block_office: 'Block office (BDO office, khand vikas karyalaya): at the block headquarters town; the panchayat secretary can tell the way.',
+  anganwadi: 'Anganwadi centre: in the village or ward; the anganwadi worker or ASHA worker helps with maternity benefit forms.',
+  gas_agency: 'LPG gas distributor agency: in the nearest town; the agency name is often painted on cylinders delivered in the village.',
+};
 
 const YES_NO = new Set(['marital_status', 'has_ration_card', 'bpl', 'children', 'pregnant', 'confirmNumber', 'confirm', 'details', 'sheet']);
 
@@ -67,6 +76,7 @@ export default postHandler('converse', { perMinute: 20, perDay: 300, maxBytes: 2
     recent: Array.isArray(c.recent) ? c.recent.slice(-10).map((m) => ({ who: m?.who === 'her' ? 'her' : 'haq', text: String(m?.text ?? '').slice(0, 300) })) : [],
     paper: c.paper && typeof c.paper === 'object' ? Object.fromEntries(Object.entries(c.paper).slice(0, 6).map(([k, v]) => [k.slice(0, 20), String(v ?? '').slice(0, 400)])) : null,
     schemes: schemes.map(facts),
+    offices: OFFICES,
   };
 
   const { data, source: model } = await askJson({ system: SYSTEM, user: JSON.stringify(source) }, (json) => {

@@ -100,7 +100,13 @@ export class Conversation {
       this.covered.add(scheme.id);
       return this.documentMessages(scheme);
     }
-    if (scheme && help?.show === 'place') return [{ ...T.placeLine(scheme), kind: 'place' }];
+    if (scheme && help?.show === 'place') {
+      // Asked again about a place just named: answer the question instead.
+      const place = T.placeLine(scheme);
+      const recentHaq = this.recent.filter((m) => m.who === 'haq').slice(-4).map((m) => m.text);
+      const shownAlready = recentHaq.some((text) => text === place.hi || text === place.en);
+      if (!shownAlready) return [...(help.reply ? [{ ...help.reply, kind: 'answer' }] : []), { ...place, kind: 'place' }];
+    }
     return help?.reply ? [{ ...help.reply, kind: 'answer' }] : [];
   }
 
