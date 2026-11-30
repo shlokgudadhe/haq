@@ -1,0 +1,16 @@
+{
+  "name": "हक़ · Haq",
+  "short_name": "Haq",
+  "description": "A voice helper that tells women which government schemes they may be eligible for. Demo prototype.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "hi",
+  "background_color": "#fffaf2",
+  "theme_color": "#e8861a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

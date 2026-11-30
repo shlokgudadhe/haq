@@ -1,0 +1,63 @@
+# Haq on one machine, with no accounts, API keys or .env file needed.
+#
+#   docker compose up --build        then open http://localhost:3000
+#
+# Optional extras:
+#   docker compose --profile phone up    https on this computer's IP, for phones on the same Wi-Fi
+#   docker compose --profile tunnel up   a public https link (see README)
+# Optional: GEMINI_API_KEY / GROQ_API_KEY in .env for AI answers (see .env.example).
+
+name: haq
+
+services:
+  # The web app and its API. Shows its main screen with nothing else set up.
+  app:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SPEECH_URL: http://speech:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      speech:
+        condition: service_started
+        required: false
+
+  # Voice (Piper), listening (Whisper) and paper reading (Tesseract), all local.
+  speech:
+    build:
+      context: ./speech
+    restart: unless-stopped
+    environment:
+      THREADS: ${HAQ_SPEECH_THREADS:-4}
+
+  # HTTPS for phones on the same network (phones only allow the mic on https).
+  https:
+    image: caddy:2
+    profiles: [phone]
+    restart: unless-stopped
+    environment:
+      HAQ_SITES: ${HAQ_SITES:-localhost}
+    ports:
+      - "${HAQ_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - app
+
+  # A public https link with a trusted certificate, no account needed.
+  # The link (https://<random>.trycloudflare.com) appears in: docker compose logs tunnel
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://app:3000
+    depends_on:
+      - app
+
+volumes:
+  caddy-data:

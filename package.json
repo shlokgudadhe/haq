@@ -1,0 +1,19 @@
+{
+  "name": "haq",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Haq: a voice-first government scheme helper for rural women in India (demo prototype)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env scripts/dev-server.mjs",
+    "test": "node --test tests/*.test.js",
+    "icons": "node scripts/make-icons.mjs",
+    "pipeline": "node --env-file-if-exists=.env pipeline/run.mjs"
+  },
+  "devDependencies": {
+    "jspdf": "^3.0.4"
+  }
+}

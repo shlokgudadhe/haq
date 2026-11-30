@@ -1,0 +1,472 @@
+// Haq's conversation as a small state machine. No browser APIs here, so it can
+// be unit tested. The UI feeds in what she said and speaks the returned turn.
+//
+// describe -> followup (max 4) <-> confirmNumber -> confirm <-> change
+//          -> details (one scheme at a time) -> sheet -> done
+//
+// At any point she may ask her own question. Haq answers it, then goes back to
+// where it was ("aside" turns), so nothing she needs to hear is skipped.
+
+import { emptyFields, matchSchemes, nextQuestionField } from './matching.js';
+import {
+  extractWithKeywords, hasUsefulFields, mentionsHardship, mergeFields,
+  parseNumber, parseYesNo, isRepeatCommand, recallScheme,
+} from './keywords.js';
+import { detectQuestion, answerQuestion, withoutSchemeNames } from './questions.js';
+import * as T from './templates.js';
+
+export const MAX_QUESTIONS = 4;
+const FACT_KEYS = ['age', 'marital_status', 'children', 'pregnant', 'has_ration_card', 'bpl'];
+const VALUE_TEXT = { yes: 'haan', no: 'nahi', unsure: 'pata nahi' };
+
+export class Conversation {
+  /**
+   * @param schemes  list from schemes.json
+   * @param extract  async (text, known) => fields   (LLM with keyword fallback)
+   * @param phrase   async (fields, schemeIds) => { [id]: {hi, en} } | null
+   * @param ask      async (text, context) => { answer, reply } | null   (optional LLM help)
+   * @param saved    result of her last visit, if any
+   * @param language 'hi' | 'en': the language she chose; replies always use it
+   */
+  constructor({ schemes, extract, phrase, ask = null, saved = null, language = 'hi' }) {
+    this.schemes = schemes;
+    this.extract = extract ?? (async (text) => extractWithKeywords(text));
+    this.phrase = phrase ?? (async () => null);
+    this.ask = ask;
+    this.saved = saved;
+    this.language = language;
+    this.reset();
+  }
+
+  reset() {
+    this.state = 'describe';
+    this.fields = emptyFields();
+    this.asked = [];
+    this.attempts = 0;
+    this.silenced = false;
+    this.acknowledged = false;
+    this.pendingNumber = null;
+    this.question = null;
+    this.field = null;
+    this.match = null;
+    this.phrased = null;
+    this.index = 0;
+  }
+
+  byId(id) {
+    return this.schemes.find((s) => s.id === id);
+  }
+
+  // ---------- building turns
+
+  turn(messages, expect, extra = {}) {
+    return { messages: messages.filter(Boolean), expect, state: this.state, language: this.language, ...extra };
+  }
+
+  /** Remember the question being asked so it can be repeated. */
+  ask_(line, expect, before = [], extra = {}) {
+    this.question = { line: { ...line, kind: 'question' }, expect };
+    this.silenced = false;
+    return this.turn([...before, this.question.line], expect, extra);
+  }
+
+  /** Say something, then repeat the open question. The state does not move. */
+  aside(messages, extra = {}) {
+    const expect = this.question?.expect ?? { kind: 'free' };
+    let again = this.question?.line;
+    if (this.state === 'done') again = null; // nothing left to ask
+    else if (this.state === 'describe') again = { ...T.LINES.describeAgain, kind: 'question' };
+    return this.turn([...messages, again], expect, { aside: true, ...extra });
+  }
+
+  start() {
+    this.reset();
+    return this.ask_(T.LINES.greeting, { kind: 'free' });
+  }
+
+  // ---------- input
+
+  async hear(text) {
+    const said = String(text ?? '').trim();
+    if (!said) return this.notHeard();
+    if (isRepeatCommand(said)) return { replay: true };
+
+    if (this.state === 'describe' || this.state === 'done') {
+      const savedIds = this.match?.eligible.map((e) => e.scheme.id) ?? this.saved?.schemeIds ?? [];
+      const id = recallScheme(said, savedIds);
+      if (id && this.byId(id)) return this.recall(id);
+    }
+
+    const question = detectQuestion(said);
+    if (question) {
+      // "Mere pati nahi rahe, mujhe kya milega?" is still her story: go on, and
+      // the results will answer it.
+      if (this.state === 'describe' || this.state === 'done') {
+        const story = withoutSchemeNames(said);
+        if (hasUsefulFields(extractWithKeywords(story))) {
+          if (this.state === 'done') this.restart();
+          return this.onDescribe(story, [T.LINES.willTell]);
+        }
+      }
+      return this.answer(question, said);
+    }
+
+    const turn = await this.dispatch(said);
+    if (turn?.unclear && this.ask) return (await this.rescue(said)) ?? turn;
+    return turn;
+  }
+
+  dispatch(said) {
+    switch (this.state) {
+      case 'describe': return this.onDescribe(said);
+      case 'followup': return this.onFollowUp(said);
+      case 'confirmNumber': return this.onConfirmNumber(said);
+      case 'confirm': return this.onConfirm(said);
+      case 'change': return this.onChange(said);
+      case 'details': return this.onDetails(said);
+      case 'sheet': return this.onSheet(said);
+      default: return this.onDone(said);
+    }
+  }
+
+  /** A big button was pressed instead of speaking. */
+  async tap(value) {
+    if (this.state === 'followup' && this.field === 'age' && typeof value === 'number') {
+      this.fields.age = value;
+      return this.askNext();
+    }
+    if (value === 'unsure' && this.state === 'followup') return this.askNext();
+    return this.hear(value === 'yes' ? 'haan' : value === 'no' ? 'nahi' : String(value));
+  }
+
+  /** Nothing said for a while: repeat the question once, then wait. */
+  silence() {
+    if (!this.question || this.silenced) return null;
+    this.silenced = true;
+    return this.turn([this.question.line], this.question.expect, { aside: true });
+  }
+
+  /** Audio was too noisy or unclear. */
+  notHeard() {
+    this.attempts++;
+    const expect = this.question?.expect ?? { kind: 'free' };
+    if (this.attempts >= 2) {
+      const hint = expect.kind === 'free' ? T.LINES.typeInstead : T.LINES.useButtons;
+      return this.turn([T.LINES.notHeard, hint, this.question?.line], { ...expect, taps: true }, { aside: true });
+    }
+    return this.turn([T.LINES.notHeard], expect, { aside: true });
+  }
+
+  /** Heard words, but not a usable answer. */
+  unclear() {
+    this.attempts++;
+    const expect = this.question.expect;
+    if (this.attempts >= 2) {
+      const hint = expect.kind === 'free' ? T.LINES.typeInstead : T.LINES.useButtons;
+      return this.turn([hint, this.question.line], { ...expect, taps: true }, { aside: true, unclear: true });
+    }
+    return this.turn([T.LINES.offTopic, this.question.line], expect, { aside: true, unclear: true });
+  }
+
+  // ---------- her own questions
+
+  /** What Haq knows right now, for answering her questions. */
+  context() {
+    const current = this.state === 'details' ? this.match?.eligible[this.index]?.scheme.id : null;
+    return {
+      schemes: this.schemes,
+      matchedIds: this.match ? this.match.eligible.map((e) => e.scheme.id) : null,
+      totals: this.match ? { yearly: this.match.yearlyTotal, oneTime: this.match.oneTimeTotal } : null,
+      currentSchemeId: current,
+      field: this.question?.expect?.field ?? this.state,
+      expectKind: this.question?.expect?.kind,
+      question: this.question?.line,
+      fields: this.fields,
+      language: this.language,
+    };
+  }
+
+  /** Ask the AI service (if any) about what she said. Never throws. */
+  async askService(said) {
+    if (!this.ask) return null;
+    try {
+      const { schemes, ...context } = this.context();
+      return await this.ask(said, context);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Answer her question, apply any answer she gave with it, and carry on. */
+  async answer(question, said) {
+    const help = await this.askService(said);
+    const reply = help?.reply ?? answerQuestion(question, this.context());
+    const before = reply ? [{ ...reply, kind: 'answer' }] : [];
+    const value = help?.answer;
+    if (VALUE_TEXT[value] !== undefined || Number.isInteger(value)) {
+      const next = await this.dispatch(VALUE_TEXT[value] ?? String(value));
+      if (!next.unclear) return { ...next, messages: [...before, ...next.messages] };
+    }
+    return this.aside(before);
+  }
+
+  /** Keywords did not understand her: let the AI service try once. */
+  async rescue(said) {
+    const help = await this.askService(said);
+    if (!help) return null;
+    if (VALUE_TEXT[help.answer] !== undefined || Number.isInteger(help.answer)) {
+      const next = await this.dispatch(VALUE_TEXT[help.answer] ?? String(help.answer));
+      if (!next.unclear) {
+        this.attempts = 0;
+        return help.reply ? { ...next, messages: [{ ...help.reply, kind: 'answer' }, ...next.messages] } : next;
+      }
+    }
+    if (help.reply) return this.aside([{ ...help.reply, kind: 'answer' }]);
+    return null;
+  }
+
+  // ---------- states
+
+  async onDescribe(text, before = []) {
+    const found = await this.extract(text, this.fields);
+    if (!hasUsefulFields(found)) return this.unclear();
+
+    this.fields = mergeFields(this.fields, found);
+    // Haq is built for women; a helper can correct this at the summary step.
+    if (this.fields.gender === 'unknown') this.fields.gender = 'female';
+
+    const lines = [...before];
+    const hardship = mentionsHardship(text) || ['widowed', 'separated'].includes(this.fields.marital_status);
+    if (hardship && !this.acknowledged) {
+      this.acknowledged = true;
+      lines.unshift(T.LINES.sorry);
+    }
+    return this.askNext(lines);
+  }
+
+  askNext(before = []) {
+    const field = this.asked.length < MAX_QUESTIONS ? nextQuestionField(this.schemes, this.fields, this.asked) : null;
+    if (!field) return this.confirm(before);
+    this.asked.push(field);
+    this.field = field;
+    this.attempts = 0;
+    this.state = 'followup';
+    const { line, kind } = T.QUESTIONS[field];
+    return this.ask_(line, { kind, field }, before);
+  }
+
+  onFollowUp(text) {
+    if (this.field === 'age') {
+      const n = parseNumber(text);
+      if (n === null || n < 10 || n > 110) {
+        return parseYesNo(text) === 'unsure' ? this.askNext() : this.unclear();
+      }
+      return this.confirmNumber(n);
+    }
+    if (this.field === 'state') {
+      this.fields.state = text;
+      return this.askNext();
+    }
+    const answer = parseYesNo(text);
+    if (answer === null) return this.unclear();
+    // "Nahi, par BPL card hai": keep the extra facts she gave along the way.
+    const extra = extractWithKeywords(text);
+    for (const key of FACT_KEYS) {
+      if (key !== this.field && extra[key] != null && extra[key] !== 'unknown') this.fields[key] = extra[key];
+    }
+    if (answer !== 'unsure') this.apply(this.field, answer === 'yes');
+    return this.askNext();
+  }
+
+  apply(field, yes) {
+    const f = this.fields;
+    if (field === 'marital_status') f.marital_status = yes ? 'widowed' : 'not_widowed';
+    else if (field === 'children') {
+      const children = (f.children ?? []).map((c) => ({ ...c }));
+      const girls = children.filter((c) => c.relation !== 'son');
+      if (yes) {
+        if (girls.length) Object.assign(girls[0], { relation: 'daughter', in_school: true });
+        else children.push({ relation: 'daughter', age: null, in_school: true, class: null });
+      } else {
+        girls.forEach((c) => Object.assign(c, { in_school: false, class: null }));
+        f.no_school_daughter = true;
+      }
+      f.children = children;
+    } else {
+      f[field] = yes;
+      if (field === 'bpl' && yes && f.has_ration_card == null) f.has_ration_card = true;
+    }
+  }
+
+  confirmNumber(n) {
+    this.pendingNumber = n;
+    this.attempts = 0;
+    this.state = 'confirmNumber';
+    return this.ask_(T.LINES.confirmNumber(n), { kind: 'yesno', field: 'confirmNumber' });
+  }
+
+  onConfirmNumber(text) {
+    const answer = parseYesNo(text);
+    const n = parseNumber(text);
+    if (n !== null && n !== this.pendingNumber && n >= 10 && n <= 110) return this.confirmNumber(n);
+    if (answer === 'yes' || n === this.pendingNumber) {
+      this.fields.age = this.pendingNumber;
+      return this.askNext();
+    }
+    if (answer === 'no') {
+      this.state = 'followup';
+      this.attempts = 0;
+      return this.ask_(T.LINES.askAgeAgain, { kind: 'number', field: 'age' });
+    }
+    return this.unclear();
+  }
+
+  confirm(before = []) {
+    this.state = 'confirm';
+    this.attempts = 0;
+    return this.ask_(T.summaryLine(this.fields), { kind: 'yesno', field: 'confirm' }, before);
+  }
+
+  async onConfirm(text) {
+    const answer = parseYesNo(text);
+    const correction = extractWithKeywords(text);
+    if (hasUsefulFields(correction)) {
+      this.fields = mergeFields(this.fields, correction);
+      return this.confirm();
+    }
+    if (answer === 'yes') {
+      const missing = this.asked.length < MAX_QUESTIONS && nextQuestionField(this.schemes, this.fields, this.asked);
+      return missing ? this.askNext() : this.results();
+    }
+    if (answer === 'no') {
+      this.state = 'change';
+      this.attempts = 0;
+      return this.ask_(T.LINES.askChange, { kind: 'free', field: 'change' });
+    }
+    return this.unclear();
+  }
+
+  async onChange(text) {
+    const update = await this.extract(text, this.fields);
+    if (!hasUsefulFields(update)) {
+      return this.attempts >= 1 ? this.confirm() : this.unclear();
+    }
+    this.fields = mergeFields(this.fields, update);
+    return this.confirm();
+  }
+
+  async results() {
+    this.match = matchSchemes(this.schemes, this.fields);
+    const { eligible, unknown, yearlyTotal, oneTimeTotal, exclusive } = this.match;
+    const unsure = unknown.length ? T.unknownLine(unknown.map((u) => u.scheme)) : null;
+
+    if (!eligible.length) {
+      this.state = 'done';
+      this.question = { line: T.LINES.end, expect: { kind: 'free' } };
+      return this.turn([T.LINES.noMatch, unsure, T.LINES.end], { kind: 'free' }, { results: this.snapshot() });
+    }
+
+    const list = eligible.map((e) => e.scheme);
+    try {
+      this.phrased = await this.phrase(this.fields, list.map((s) => s.id));
+    } catch {
+      this.phrased = null;
+    }
+
+    const total = T.totalLine(yearlyTotal, oneTimeTotal);
+    const fee = T.feeLine(list);
+    const headline = [
+      T.countLine(list.length),
+      total && { ...total, kind: 'total' },
+      exclusive.length ? T.LINES.pensionOne : null,
+      fee && { ...fee, kind: 'fee' },
+    ];
+    this.index = 0;
+    return this.presentScheme(headline, { results: this.snapshot() });
+  }
+
+  schemeText(scheme) {
+    return this.phrased?.[scheme.id] ?? T.schemeLine(scheme);
+  }
+
+  /** Describe the current scheme and offer its papers, or move on to the sheet. */
+  presentScheme(before = [], extra = {}) {
+    const item = this.match.eligible[this.index];
+    this.attempts = 0;
+    if (!item) {
+      const unsure = this.match.unknown.length ? T.unknownLine(this.match.unknown.map((u) => u.scheme)) : null;
+      this.state = 'sheet';
+      return this.ask_(T.LINES.askSheet, { kind: 'yesno', field: 'sheet' }, [...before, unsure], extra);
+    }
+    this.state = 'details';
+    const { scheme } = item;
+    const description = { ...this.schemeText(scheme), kind: 'scheme', schemeId: scheme.id };
+    return this.ask_(T.askDetails(scheme), { kind: 'yesno', field: 'details' }, [...before, description], extra);
+  }
+
+  documentMessages(scheme) {
+    return [
+      T.documentsIntro(scheme),
+      ...scheme.documents.map((d, i) => ({ ...T.documentLine(d, i), kind: 'doc', icon: d.icon })),
+      { ...T.placeLine(scheme), kind: 'place' },
+    ];
+  }
+
+  onDetails(text) {
+    const answer = parseYesNo(text);
+    if (answer === null) return this.unclear();
+    const { scheme } = this.match.eligible[this.index];
+    this.index++;
+    return this.presentScheme(answer === 'yes' ? this.documentMessages(scheme) : []);
+  }
+
+  onSheet(text) {
+    const answer = parseYesNo(text);
+    if (answer === null) return this.unclear();
+    this.state = 'done';
+    this.question = { line: T.LINES.end, expect: { kind: 'free' } };
+    const extra = answer === 'yes' ? { openSheet: this.match.eligible.map((e) => e.scheme.id) } : {};
+    return this.turn([T.LINES.end], { kind: 'free' }, { ...extra, ended: true });
+  }
+
+  recall(id) {
+    const scheme = this.byId(id);
+    this.state = 'done';
+    const fee = T.feeLine([scheme]);
+    this.question = { line: T.LINES.end, expect: { kind: 'free' } };
+    return this.turn([...this.documentMessages(scheme), { ...fee, kind: 'fee' }], { kind: 'free' }, { recalled: id });
+  }
+
+  /** Start over with a new story, keeping her saved results. */
+  restart() {
+    const saved = this.saved;
+    this.reset();
+    this.saved = saved;
+    this.question = { line: T.LINES.greeting, expect: { kind: 'free' } };
+  }
+
+  /** After the end: a new story starts again; anything else gets a gentle pointer. */
+  async onDone(text) {
+    if (hasUsefulFields(extractWithKeywords(text))) {
+      this.restart();
+      return this.onDescribe(text);
+    }
+    this.question = { line: T.LINES.end, expect: { kind: 'free' } };
+    return this.turn([T.LINES.offTopic, T.LINES.end], { kind: 'free' }, { unclear: true });
+  }
+
+  /** What gets saved on her phone. */
+  snapshot() {
+    const m = this.match;
+    return {
+      date: new Date().toISOString().slice(0, 10),
+      language: this.language,
+      fields: this.fields,
+      schemeIds: m?.eligible.map((e) => e.scheme.id) ?? [],
+      unknownIds: m?.unknown.map((u) => u.scheme.id) ?? [],
+      yearlyTotal: m?.yearlyTotal ?? 0,
+      oneTimeTotal: m?.oneTimeTotal ?? 0,
+      texts: Object.fromEntries((m?.eligible ?? []).map((e) => [e.scheme.id, this.schemeText(e.scheme)])),
+    };
+  }
+}

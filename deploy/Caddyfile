@@ -1,0 +1,16 @@
+# HTTPS in front of the app. Phones only allow the microphone on https pages.
+# The certificate comes from Caddy's own local authority, so phones show a
+# warning the first time ("Advanced" -> "Proceed"). For a link with no warning,
+# use the tunnel profile instead (see README).
+{
+	admin off
+}
+
+{$HAQ_SITES:localhost} {
+	tls internal
+	encode gzip
+	reverse_proxy app:3000 {
+		# The app limits requests per person by this address.
+		header_up X-Real-IP {remote_host}
+	}
+}

@@ -1,0 +1,59 @@
+name: Update scheme data
+
+# Weekly check of the official scheme pages. It opens a pull request for a person
+# to review; it never publishes by itself.
+#
+# Repository settings needed:
+#   Secrets: GEMINI_API_KEY and/or GROQ_API_KEY
+#   Actions > General > "Allow GitHub Actions to create and approve pull requests"
+
+on:
+  schedule:
+    - cron: '30 2 * * 1' # Mondays 08:00 India time
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: scheme-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Install headless browser
+        run: |
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+      - name: Fetch and extract
+        run: node pipeline/run.mjs
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_MODELS: ${{ vars.GEMINI_MODELS }}
+          GROQ_LLM_MODEL: ${{ vars.GROQ_LLM_MODEL }}
+      - run: npm test
+      - name: Open a pull request for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          if git diff --quiet -- public/data/schemes.json; then
+            echo "No changes."
+            exit 0
+          fi
+          branch="scheme-data/$(date +%F)-$GITHUB_RUN_ID"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add public/data/schemes.json pipeline/state.json
+          git commit -m "Update scheme data from official pages"
+          git push origin "$branch"
+          gh pr create --title "Scheme data update: review before merging" --body-file pipeline/report.md --base "$BASE" --head "$branch"
