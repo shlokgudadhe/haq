@@ -4,6 +4,7 @@
 import { el, button, icon, bilingual } from './ui.js';
 import * as api from './api.js';
 import * as T from './templates.js';
+import { speakableMoney } from './templates.js';
 
 export async function shrink(file, max = 1600) {
   const url = URL.createObjectURL(file);
@@ -25,7 +26,8 @@ export async function shrink(file, max = 1600) {
 
 /** Turn the model's reading into what Haq says. */
 export function paperText(doc) {
-  const hi = [doc.summary_spoken_hi, doc.action_needed];
+  doc = { ...doc, amount: doc.amount ? speakableMoney(doc.amount, 'hi') : null };
+  const hi = [speakableMoney(doc.summary_spoken_hi, 'hi'), doc.action_needed];
   const en = [doc.display_en];
   if (doc.deadline) {
     hi.push(`आख़िरी तारीख़: ${doc.deadline}।`);

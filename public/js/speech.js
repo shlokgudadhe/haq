@@ -1,6 +1,8 @@
 // Haq's voice. Normally made on our server (/api/speak), so any phone can hear
 // it with nothing installed. The browser's own voice is only a fallback.
 
+import { speakableMoney } from './templates.js';
+
 const synth = () => window.speechSynthesis;
 const CACHE_LIMIT = 120;
 
@@ -56,7 +58,7 @@ export class Speaker {
   async speak(text, language = 'hi', pitch = 1) {
     if (!text) return;
     const mine = this.generation;
-    const pieces = Speaker.pieces(text);
+    const pieces = Speaker.pieces(speakableMoney(text, language));
 
     if (this.server) {
       // Each piece is made while the one before it plays.

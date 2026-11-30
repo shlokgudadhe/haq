@@ -683,7 +683,7 @@ async function sendPhoto(file) {
   let line;
   try {
     const doc = await api.readDocument(await shrink(file), 'image/jpeg');
-    line = doc.readable ? { ...paperText(doc), kind: doc.scam_warning ? 'fee' : undefined } : T.LINES.paperUnreadable;
+    line = doc.readable ? { ...paperText(doc), kind: doc.scam_warning ? 'fee' : 'answer' } : T.LINES.paperUnreadable;
     conversation.note('her', '[sent a photo of a paper]');
     if (doc.readable) conversation.paper = { type: doc.doc_type, said: doc.display_en, action: doc.action_needed, deadline: doc.deadline, amount: doc.amount };
   } catch (err) {

@@ -10,7 +10,7 @@ export const SYSTEM = `You read a photo of a paper (notice, letter, bill or form
 Return ONLY JSON:
 {"readable": true|false,
  "doc_type": "short English name of the paper",
- "summary_spoken_hi": "2-4 short simple Hindi sentences in Devanagari saying what this paper is",
+ "summary_spoken_hi": "2-4 short simple Hindi sentences in Devanagari saying what this paper is. Fully Hindi, as spoken aloud: money as '₹300 से ₹500 हर महीने', never 'Rs.300/- per month' or other English",
  "action_needed": "one simple Hindi sentence in Devanagari saying what it asks her to do, or empty",
  "deadline": "date exactly as printed, or null",
  "amount": "money amount exactly as printed, or null",

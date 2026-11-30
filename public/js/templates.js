@@ -4,6 +4,25 @@
 
 const t = (hi, en) => ({ hi, en });
 
+/**
+ * Money as printed on papers ("Rs.300/- to Rs.500/- per month") turned into
+ * what a person would say in the chosen language.
+ */
+export function speakableMoney(text, language = 'hi') {
+  let out = String(text ?? '')
+    .replace(/(?:rs\.?|inr|रु\.?)\s*(?=\d)/gi, '₹')
+    .replace(/(\d)\s*\/-/g, '$1')
+    .replace(/(\d),(?=\d{2,3}\b)/g, '$1');
+  if (language !== 'en') {
+    out = out
+      .replace(/(₹?\d+)\s+(?:to|-|–)\s+(₹?\d+)/gi, '$1 से $2')
+      .replace(/\s*(?:per|\/|a)\s*month\b/gi, ' हर महीने')
+      .replace(/\s*(?:per|\/|a)\s*(?:year|annum)\b/gi, ' हर साल')
+      .replace(/\bonly\b/gi, '');
+  }
+  return out.replace(/\s{2,}/g, ' ').trim();
+}
+
 export const rupees = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
 
 export const LINES = {

@@ -109,3 +109,9 @@ test('common mishearings from local speech recognition still work', () => {
   assert.equal(f.children[0].class, 6);
   assert.equal(extractWithKeywords('mere husband kheti karte hain').marital_status, 'unknown');
 });
+
+test('money printed on papers is spoken in Hindi', async () => {
+  const { speakableMoney } = await import('../public/js/templates.js');
+  assert.equal(speakableMoney('रकम: Rs.300/- to Rs.500/- per month।', 'hi'), 'रकम: ₹300 से ₹500 हर महीने।');
+  assert.equal(speakableMoney('₹9,000 हर साल', 'hi'), '₹9000 हर साल');
+});
