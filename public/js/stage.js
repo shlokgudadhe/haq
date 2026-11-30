@@ -6,7 +6,7 @@ import { rupees } from './templates.js';
 
 const QUESTION_PICTURES = {
   age: '🎂', marital_status: '👤', has_ration_card: 'img:ration_card.svg', bpl: '🏠', children: '🎒',
-  pregnant: '🤱', state: '📍', confirm: '✅', change: '✏️', sheet: '🖨️',
+  pregnant: '🤱', state: '📍', confirm: '✅', change: '✏️', sheet: '🖨️', topic: '💬',
 };
 
 const big = (emoji) => el('span', { class: 'big-emoji', 'aria-hidden': 'true' }, emoji);

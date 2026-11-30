@@ -24,6 +24,8 @@ export const LINES = {
     'ध्यान दीजिए, ये रकमें अभी नमूना आंकड़े हैं, पक्की नहीं।',
     'Please note: these amounts are demo figures, not yet verified.',
   ),
+  goAhead: t('जी, पूछिए।', 'Yes, please ask.'),
+  backNow: t('ठीक है, अब वापस वहीं से।', 'All right, back to where we were.'),
   describeAgain: t('अब अपने बारे में बताइए: घर में क्या हुआ है?', 'Now tell me about yourself: what has happened in your family?'),
   willTell: t('मैं यह भी बताऊँगी। पहले कुछ छोटे सवाल।', 'I will tell you that too. First a few short questions.'),
   paperNotSetUp: t(
@@ -227,6 +229,13 @@ export const documentLine = (doc, index) => t(`${hiCount(index + 1)}: ${doc.name
 
 export function placeLine(scheme) {
   return t(`कहाँ जाना है: ${scheme.where_to_apply_hi}।`, `Where to go: ${scheme.where_to_apply_en}.`);
+}
+
+export function askMore(scheme) {
+  return t(
+    `${scheme.name_hi} के बारे में और कुछ पूछना है? पूछिए, या बोलिए "आगे"।`,
+    `Anything more about ${scheme.name_en}? Ask, or say "next".`,
+  );
 }
 
 export function unknownLine(schemes) {

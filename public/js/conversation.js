@@ -11,6 +11,7 @@ import { emptyFields, matchSchemes, nextQuestionField } from './matching.js';
 import {
   extractWithKeywords, hasUsefulFields, mentionsHardship, mergeFields,
   parseNumber, parseYesNo, isRepeatCommand, recallScheme,
+  isPauseCommand, isMoveOn, wantsToKnow, mentionsPapers, namedSchemes,
 } from './keywords.js';
 import { detectQuestion, answerQuestion, withoutSchemeNames } from './questions.js';
 import * as T from './templates.js';
@@ -18,6 +19,26 @@ import * as T from './templates.js';
 export const MAX_QUESTIONS = 4;
 const FACT_KEYS = ['age', 'marital_status', 'children', 'pregnant', 'has_ration_card', 'bpl'];
 const VALUE_TEXT = { yes: 'haan', no: 'nahi', unsure: 'pata nahi' };
+
+/** Short yes/no/number answers that rules understand reliably. */
+function isPlainAnswer(said) {
+  const short = said.split(/\s+/).length <= 3 && !detectQuestion(said);
+  return short && (parseYesNo(said) !== null || parseNumber(said) !== null);
+}
+
+/**
+ * The model's answer to the open question, or null if she did not give one.
+ * When the model also replies, she probably asked something; her words then
+ * count as an answer only if they open with that yes or no ("haan, aur ...").
+ */
+function answerIn(help, said) {
+  const value = help?.answer;
+  if (VALUE_TEXT[value] === undefined && !Number.isInteger(value)) return null;
+  if (!help.reply) return value;
+  const opening = said.split(/\s+/).slice(0, 2).join(' ');
+  if (Number.isInteger(value)) return parseNumber(said) === value ? value : null;
+  return value !== 'unsure' && parseYesNo(opening) === value ? value : null;
+}
 
 export class Conversation {
   /**
@@ -51,6 +72,9 @@ export class Conversation {
     this.match = null;
     this.phrased = null;
     this.index = 0;
+    this.focus = null;        // scheme she has turned the talk to
+    this.back = null;         // where to return afterwards
+    this.covered = new Set(); // schemes whose papers she has already heard
   }
 
   byId(id) {
@@ -81,7 +105,10 @@ export class Conversation {
 
   start() {
     this.reset();
-    return this.ask_(T.LINES.greeting, { kind: 'free' });
+    const turn = this.ask_(T.LINES.greeting, { kind: 'free' });
+    // The greeting is said once; later repeats use a short question.
+    this.question.line = { ...T.LINES.describeAgain, kind: 'question' };
+    return turn;
   }
 
   // ---------- input
@@ -89,6 +116,7 @@ export class Conversation {
   async hear(text) {
     const said = String(text ?? '').trim();
     if (!said) return this.notHeard();
+    if (isPauseCommand(said)) return { pause: true };
     if (isRepeatCommand(said)) return { replay: true };
 
     if (this.state === 'describe' || this.state === 'done') {
@@ -99,7 +127,17 @@ export class Conversation {
 
     // With a language model available, it reads every reply first, so she can
     // answer in her own words and ask anything. Rules are only the fallback.
-    if (this.ask && !['describe', 'change', 'done'].includes(this.state)) {
+    // If she turns to a scheme, stay with it until she is done.
+    const named = this.namedScheme(said);
+    if (this.state === 'topic') {
+      if (named && named !== this.focus) return this.enterTopic(named, said);
+      return this.onTopic(said);
+    }
+    if (named && this.turnsTo(said, named)) return this.enterTopic(named, said);
+
+    // A plain "haan" or "42" needs no model, so it stays instant.
+    const useModel = this.ask && !['describe', 'change', 'done'].includes(this.state) && !isPlainAnswer(said);
+    if (useModel) {
       const turn = await this.understand(said);
       if (turn) return turn;
     }
@@ -119,7 +157,7 @@ export class Conversation {
     }
 
     const turn = await this.dispatch(said);
-    if (turn?.unclear && this.ask) return (await this.rescue(said)) ?? turn;
+    if (turn?.unclear && this.ask && !useModel) return (await this.rescue(said)) ?? turn;
     return turn;
   }
 
@@ -175,11 +213,92 @@ export class Conversation {
     return this.turn([T.LINES.offTopic, this.question.line], expect, { aside: true, unclear: true });
   }
 
+  // ---------- following her to one scheme
+
+  currentSchemeId() {
+    if (this.state === 'topic') return this.focus;
+    return this.state === 'details' ? this.match?.eligible[this.index]?.scheme.id ?? null : null;
+  }
+
+  namedScheme(said) {
+    const { ids, pension } = namedSchemes(said);
+    const matched = this.match?.eligible.map((e) => e.scheme.id) ?? [];
+    const found = ids.find((id) => id !== this.currentSchemeId()) ?? ids[0]
+      ?? (pension ? matched.find((id) => id.endsWith('pension')) ?? 'widow_pension' : null);
+    return found && this.byId(found) ? found : null;
+  }
+
+  /** Is she moving the talk to this scheme, rather than answering Haq? */
+  turnsTo(said, id) {
+    // Her own story ("main vidhwa hoon") is not a change of topic.
+    if (this.state === 'describe' && hasUsefulFields(extractWithKeywords(withoutSchemeNames(said)))) return false;
+    if (detectQuestion(said) || wantsToKnow(said)) return true;
+    return ['details', 'sheet'].includes(this.state) && id !== this.currentSchemeId() && said.split(' ').length > 1;
+  }
+
+  enterTopic(id, said) {
+    if (this.state !== 'topic') this.back = { state: this.state, question: this.question, current: this.currentSchemeId() };
+    this.state = 'topic';
+    this.focus = id;
+    this.attempts = 0;
+    return this.topicReply(said);
+  }
+
+  async topicReply(said) {
+    const scheme = this.byId(this.focus);
+    const question = detectQuestion(said);
+    let lines;
+    if (mentionsPapers(said) || question?.topic === 'documents') {
+      this.covered.add(scheme.id);
+      lines = this.documentMessages(scheme);
+    } else {
+      const help = await this.askService(said);
+      const topic = question && question.topic !== 'unknown' ? question.topic : 'scheme';
+      const reply = help?.reply ?? answerQuestion({ topic, schemeId: scheme.id, pension: false }, this.context());
+      lines = [{ ...reply, kind: 'answer', schemeId: scheme.id }];
+    }
+    return this.ask_(T.askMore(scheme), { kind: 'yesno', field: 'topic' }, lines, { topic: true, focusId: scheme.id });
+  }
+
+  onTopic(said) {
+    const asking = detectQuestion(said) || wantsToKnow(said) || mentionsPapers(said);
+    const answer = parseYesNo(said);
+    if (!asking && (isMoveOn(said) || answer === 'no')) return this.leaveTopic();
+    if (!asking && answer === 'yes' && said.split(' ').length <= 3) {
+      return this.ask_(T.LINES.goAhead, { kind: 'free', field: 'topic' }, [], { topic: true, focusId: this.focus });
+    }
+    return this.topicReply(said);
+  }
+
+  /** She is done with that scheme: return to where Haq was. */
+  leaveTopic() {
+    const { back, focus } = this;
+    this.focus = null;
+    this.back = null;
+    this.state = back.state;
+    this.attempts = 0;
+    const extra = { resumeMain: true };
+    if (back.state === 'details') {
+      // If that was the scheme under discussion, it is finished with.
+      if (back.current === focus) this.covered.add(focus);
+      const item = this.match.eligible[this.index];
+      if (item && !this.covered.has(item.scheme.id)) {
+        return this.ask_(T.askDetails(item.scheme), { kind: 'yesno', field: 'details' }, [T.LINES.backNow], { ...extra, focusId: item.scheme.id });
+      }
+      return this.presentScheme([T.LINES.backNow], extra);
+    }
+    if (back.state === 'done') {
+      this.question = back.question;
+      return this.turn([T.LINES.end], { kind: 'free' }, extra);
+    }
+    return this.ask_(back.question.line, back.question.expect, [T.LINES.backNow], extra);
+  }
+
   // ---------- her own questions
 
   /** What Haq knows right now, for answering her questions. */
   context() {
-    const current = this.state === 'details' ? this.match?.eligible[this.index]?.scheme.id : null;
+    const current = this.currentSchemeId();
     return {
       schemes: this.schemes,
       matchedIds: this.match ? this.match.eligible.map((e) => e.scheme.id) : null,
@@ -209,8 +328,8 @@ export class Conversation {
     const help = await this.askService(said);
     const reply = help?.reply ?? answerQuestion(question, this.context());
     const before = reply ? [{ ...reply, kind: 'answer' }] : [];
-    const value = help?.answer;
-    if (VALUE_TEXT[value] !== undefined || Number.isInteger(value)) {
+    const value = answerIn(help, said);
+    if (value !== null) {
       const next = await this.dispatch(VALUE_TEXT[value] ?? String(value));
       if (!next.unclear) return { ...next, messages: [...before, ...next.messages] };
     }
@@ -228,15 +347,16 @@ export class Conversation {
     if (this.state === 'confirm' && hasUsefulFields(facts)) return null;
     const help = await this.askService(said);
     if (!help) return null;
-    if (this.state === 'followup') {
+    const reply = help.reply ? [{ ...help.reply, kind: 'answer' }] : [];
+    const value = answerIn(help, said);
+    // Extra facts count only when she is answering: "BPL kya hota hai, samajh
+    // nahi aaya" is a question and must not record "not BPL".
+    if (this.state === 'followup' && value !== null && !detectQuestion(said)) {
       for (const key of FACT_KEYS) {
         if (key !== this.field && facts[key] != null && facts[key] !== 'unknown') this.fields[key] = facts[key];
       }
     }
-    if (!help) return null;
-    const reply = help.reply ? [{ ...help.reply, kind: 'answer' }] : [];
-    const value = help.answer;
-    if (VALUE_TEXT[value] !== undefined || Number.isInteger(value)) {
+    if (value !== null) {
       const next = await this.dispatch(VALUE_TEXT[value] ?? String(value));
       if (!next.unclear) {
         this.attempts = 0;
@@ -250,8 +370,9 @@ export class Conversation {
   async rescue(said) {
     const help = await this.askService(said);
     if (!help) return null;
-    if (VALUE_TEXT[help.answer] !== undefined || Number.isInteger(help.answer)) {
-      const next = await this.dispatch(VALUE_TEXT[help.answer] ?? String(help.answer));
+    const value = answerIn(help, said);
+    if (value !== null) {
+      const next = await this.dispatch(VALUE_TEXT[value] ?? String(value));
       if (!next.unclear) {
         this.attempts = 0;
         return help.reply ? { ...next, messages: [{ ...help.reply, kind: 'answer' }, ...next.messages] } : next;
@@ -428,6 +549,8 @@ export class Conversation {
 
   /** Describe the current scheme and offer its papers, or move on to the sheet. */
   presentScheme(before = [], extra = {}) {
+    // Schemes she already went through on her own are not repeated.
+    while (this.covered.has(this.match.eligible[this.index]?.scheme.id)) this.index++;
     const item = this.match.eligible[this.index];
     this.attempts = 0;
     if (!item) {
@@ -479,7 +602,7 @@ export class Conversation {
     const saved = this.saved;
     this.reset();
     this.saved = saved;
-    this.question = { line: T.LINES.greeting, expect: { kind: 'free' } };
+    this.question = { line: T.LINES.describeAgain, expect: { kind: 'free' } };
   }
 
   /** After the end: a new story starts again; anything else gets a gentle pointer. */

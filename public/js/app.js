@@ -20,7 +20,14 @@ const UI = {
   tap: ['बोलने के लिए दबाइए', 'Press to speak'],
   listening: ['अब बोलिए, मैं सुन रही हूँ', 'Speak now, I am listening'],
   thinking: ['सोच रही हूँ…', 'Thinking…'],
-  speaking: ['रोकने या बोलने के लिए दबाइए', 'Press to interrupt and speak'],
+  speaking: ['हक़ बोल रही है · पूछना हो तो माइक दबाइए', 'Haq is speaking · press the mic to ask'],
+  paused: ['रुका हुआ है', 'Paused'],
+  pauseButton: ['रोकिए', 'Pause'],
+  resumeButton: ['चालू करें', 'Resume'],
+  againButton: ['फिर से', 'Repeat'],
+  typeButton: ['लिखिए', 'Type'],
+  homeTitle: ['बोलिए, अपना हक़ जानिए', 'Speak, and know your rights'],
+  homeSub: ['सरकारी योजनाएँ, आपकी बोली में', 'Government schemes, in your own words'],
   paper: ['कागज़ पढ़वाइए', 'Have a paper read'],
   example: ['एक उदाहरण देखिए', 'Try an example'],
   saved: ['पिछली जानकारी', 'My saved results'],
@@ -60,6 +67,8 @@ let demo = false;
 let busy = false;
 let current = null;         // { turn, index } while Haq is speaking
 let pending = null;         // what she had not heard yet when she interrupted
+let stash = null;           // the main story, set aside while she follows a topic
+let paused = false;
 
 const t = (key) => UI[key][settings.language === 'en' ? 1 : 0];
 const replyText = (line, language) => (language === 'en' ? line.en : line.hi);
@@ -90,6 +99,7 @@ function resume() {
 function takeOver() {
   run++;
   current = null;
+  paused = false;
   speaker.stop();
   listener?.cancel();
   listener = null;
@@ -99,6 +109,7 @@ function takeOver() {
 // ---------------------------------------------------------------- screens
 
 function show(view) {
+  $('main').scrollTop = 0;
   for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== view;
   $('#dock').hidden = view !== 'talk';
   $('#homeButton').hidden = view === 'home';
@@ -110,6 +121,7 @@ function goHome() {
   demo = false;
   busy = false;
   pending = null;
+  stash = null;
   setStatus('idle');
   $('#savedButton').hidden = !storage.result?.schemeIds?.length;
   show('home');
@@ -121,7 +133,12 @@ function setStatus(status) {
   mic.innerHTML = status === 'listening' ? ICONS.stop : ICONS.mic;
   mic.disabled = status === 'thinking';
   document.body.dataset.voice = status;
-  $('#status').textContent = t({ idle: 'tap', listening: 'listening', thinking: 'thinking', speaking: 'speaking' }[status]);
+  $('#status').textContent = t({ idle: 'tap', listening: 'listening', thinking: 'thinking', speaking: 'speaking', paused: 'paused' }[status]);
+  const label = $('#pause [data-ui]');
+  label.dataset.ui = status === 'paused' ? 'resumeButton' : 'pauseButton';
+  label.textContent = t(label.dataset.ui);
+  $('#pause svg').outerHTML = status === 'paused' ? ICONS.play : ICONS.pause;
+  $('#pause').setAttribute('aria-pressed', String(status === 'paused'));
   if (status !== 'listening') {
     $('#meter').hidden = true;
     $('#noisy').hidden = true;
@@ -249,12 +266,42 @@ async function converse(step) {
   else setStatus('idle');
 }
 
+/** Pause: stop talking and listening until she presses again. */
+function pauseHaq() {
+  if (busy) return;
+  interrupt();
+  takeOver();
+  demo = false;
+  paused = true;
+  setStatus('paused');
+}
+
+function togglePause() {
+  if (!paused) return pauseHaq();
+  paused = false;
+  if (pending) return resume();
+  const { question, state, language } = conversation;
+  if (question) return present({ messages: [question.line], expect: question.expect, aside: true, state, language });
+  setStatus('idle');
+}
+
 async function present(turn) {
+  if (turn.pause) return pauseHaq();
   if (turn.replay) {
     if (!lastTurn) return setStatus('idle');
     turn = { ...lastTurn, results: undefined, openSheet: undefined };
   } else {
-    if (turn.aside && pending) {
+    if (turn.topic) {
+      // She changed the subject: keep the headline for later, drop the rest.
+      if (pending?.results) stash = pending;
+      pending = null;
+    } else if (turn.resumeMain && stash) {
+      const unheard = stash.messages.filter((m) => m.kind === 'total' || m.kind === 'fee' || (m.kind === 'scheme' && m.schemeId === turn.focusId));
+      const [first, ...rest] = turn.messages;
+      turn = { ...turn, messages: [first, ...unheard, ...rest], stageResults: stash.results };
+      stash = null;
+      pending = null;
+    } else if (turn.aside && pending) {
       // Answer her first, then finish what she interrupted (which ends with
       // the same open question).
       const rest = pending;
@@ -289,6 +336,8 @@ async function present(turn) {
   for (const [index, message] of turn.messages.entries()) {
     if (mine !== run) return;
     current = { turn, index };
+    const mark = message.schemeId ?? turn.focusId;
+    if (mark) document.querySelectorAll('.scheme-chip').forEach((c) => c.classList.toggle('on', c.dataset.scheme === mark));
     let node;
     const inBlock = turn.results?.schemeIds.length && (message.kind === 'total' || message.kind === 'fee');
     if (inBlock) {
@@ -464,6 +513,7 @@ function startTalk() {
   takeOver();
   busy = false;
   pending = null;
+  stash = null;
   newConversation();
   typing = false;
   $('#chat').replaceChildren();
@@ -614,6 +664,7 @@ async function init() {
     takeOver();
     present({ replay: true });
   };
+  $('#pause').onclick = () => togglePause();
   // The big picture is also a microphone: tap anywhere on it to talk or interrupt.
   $('#visual').onclick = () => listen();
   $('#keyboard').onclick = () => {
@@ -624,10 +675,7 @@ async function init() {
   $('#historyToggle').onclick = () => showHistory($('#chat').hidden);
   // Never keep listening while the app is in the background.
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && listener) {
-      takeOver();
-      setStatus('idle');
-    }
+    if (document.hidden && !$('#talk').hidden && (listener || current)) pauseHaq();
   });
   $('#typeForm').onsubmit = (event) => {
     event.preventDefault();

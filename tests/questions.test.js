@@ -55,12 +55,12 @@ test('questions during results are answered from the data', async () => {
   const c = make();
   await toResults(c);
   let turn = await c.hear('gas ke liye kaagaz kya chahiye?');
-  assert.match(said(turn), /मुफ़्त गैस कनेक्शन के लिए: आधार कार्ड, राशन कार्ड/);
+  assert.match(said(turn), /आधार कार्ड/);
+  assert.equal(c.state, 'topic');
+  turn = await c.hear('aage');
   assert.equal(c.state, 'details');
-  turn = await c.hear('kitna milega?');
-  assert.match(said(turn), /₹500/); // the scheme being discussed: widow pension
   turn = await c.hear('kya mujhe pakka milega?');
-  assert.match(said(turn), /योग्य लग रही हैं, पर आख़िरी फ़ैसला दफ़्तर करेगा/);
+  assert.match(said(turn), /आख़िरी फ़ैसला दफ़्तर करेगा/);
   turn = await c.hear('isme fees lagegi kya?');
   assert.match(said(turn), /कोई फ़ीस नहीं/);
 });
@@ -79,6 +79,7 @@ test('asking about the widow pension does not make her a widow', async () => {
   const turn = await c.hear('vidhwa pension kya hai?');
   assert.equal(c.fields.marital_status, 'unknown');
   assert.match(said(turn), /विधवा पेंशन/);
+  await c.hear('aage');
   assert.equal(c.state, 'describe');
 });
 
@@ -145,7 +146,38 @@ test('with a language model, every reply is read by it first', async () => {
   const turn = await c.hear('haan ek purana sa card hai, pila wala');
   assert.equal(c.fields.has_ration_card, true);
   assert.match(said(turn), /ठीक है/);
-  assert.ok(seen.length >= 3);
+  assert.deepEqual(seen, ['haan ek purana sa card hai, pila wala']); // short answers skip the model
+});
+
+test('a question mentioning BPL does not record that she lacks it', async () => {
+  const c = make({ ask: async () => ({ answer: null, reply: { hi: 'गरीब परिवारों की सूची।', en: 'List of poor families.' } }) });
+  await c.hear(DEMO);
+  await c.hear('42');
+  await c.hear('haan');
+  await c.hear('arre ye BPL kya cheez hoti hai mujhe samajh nahi aaya');
+  assert.equal(c.fields.bpl, null);
+});
+
+test('a question the model also labels "no" does not skip the scheme', async () => {
+  const ask = async () => ({ answer: 'no', reply: { hi: 'आधार कार्ड।', en: 'Aadhaar card.' } });
+  const c = make({ ask });
+  await toResults(c);
+  const index = c.index;
+  await c.hear('mujhe isme kya kya le jaana padega bhai');
+  assert.equal(c.index, index);
+  await c.hear('nahi, rehne dijiye abhi mujhe');
+  assert.equal(c.index, index + 1);
+});
+
+test('asking a question never counts as "I do not know"', async () => {
+  const ask = async () => ({ answer: 'unsure', reply: { hi: 'ब्लॉक कार्यालय।', en: 'Block office.' } });
+  const c = make({ ask });
+  await toResults(c);
+  const index = c.index;
+  const turn = await c.hear('iske liye mujhe kis jagah jaana padega bhai');
+  assert.equal(c.index, index);
+  assert.equal(c.state, 'details');
+  assert.match(said(turn), /ब्लॉक कार्यालय/);
 });
 
 test('a correction at the summary still works when a language model is set up', async () => {
@@ -156,4 +188,31 @@ test('a correction at the summary still works when a language model is set up', 
   await c.hear('nahi, umar 45 hai');
   assert.equal(c.fields.age, 45);
   assert.equal(c.state, 'confirm');
+});
+
+test('she changes the topic: Haq stays on it until she says next, then returns', async () => {
+  const c = make();
+  await toResults(c); // discussing the widow pension
+  let turn = await c.hear('gas wale ke baare mein batao');
+  assert.equal(turn.topic, true);
+  assert.equal(turn.focusId, 'gas_connection');
+  turn = await c.hear('isme fees lagti hai kya?');
+  assert.equal(c.state, 'topic');
+  assert.equal(c.focus, 'gas_connection');
+  turn = await c.hear('kitna milega?');
+  assert.equal(c.focus, 'gas_connection'); // still the gas scheme, not the pension
+  assert.match(said(turn), /गैस/);
+  turn = await c.hear('kaagaz bataiye');
+  assert.ok(turn.messages.some((m) => m.kind === 'doc'));
+  turn = await c.hear('aage');
+  assert.equal(turn.resumeMain, true);
+  assert.match(said(turn), /विधवा पेंशन के लिए कागज़/);
+  await c.hear('nahi'); // widow papers
+  await c.hear('nahi'); // scholarship papers
+  assert.equal(c.state, 'sheet'); // gas was already covered, so it is not repeated
+});
+
+test('"ruko" pauses', async () => {
+  const c = make();
+  assert.deepEqual(await c.hear('ruko'), { pause: true });
 });

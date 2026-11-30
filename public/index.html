@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>हक़ · Haq</title>
   <meta name="description" content="Haq: speak about your life and hear which government schemes you may be eligible for. Demo prototype.">
-  <meta name="theme-color" content="#e8861a">
+  <meta name="theme-color" content="#1b2150">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -15,12 +15,10 @@
   <header>
     <button type="button" id="homeButton" class="round" data-icon="home" aria-label="Home" hidden></button>
     <div class="brand"><strong>हक़</strong> <span>Haq</span></div>
-    <div class="toggles">
-      <button type="button" id="slow" class="round" aria-label="Slower speech" aria-pressed="false">🐢</button>
-      <div class="lang" role="group" aria-label="Language">
-        <button type="button" id="langHi" lang="hi">हिंदी</button>
-        <button type="button" id="langEn">English</button>
-      </div>
+    <button type="button" id="slow" class="round" aria-label="Slower speech" aria-pressed="false">🐢</button>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" id="langHi" lang="hi">हिंदी</button>
+      <button type="button" id="langEn">EN</button>
     </div>
   </header>
 
@@ -29,10 +27,16 @@
 
   <main>
     <section id="home">
-      <button type="button" id="startButton" class="bigmic" data-icon="mic" disabled aria-describedby="startLabel"></button>
-      <p id="startLabel" class="biglabel" data-ui="tap"></p>
-      <button type="button" id="paperButton" class="btn huge" data-icon="camera" disabled><span data-ui="paper"></span></button>
-      <button type="button" id="exampleButton" class="btn" data-icon="play" disabled><span data-ui="example"></span></button>
+      <div class="hero">
+        <h1 data-ui="homeTitle"></h1>
+        <p data-ui="homeSub"></p>
+        <button type="button" id="startButton" class="bigmic" data-icon="mic" disabled aria-describedby="startLabel"></button>
+        <p id="startLabel" class="biglabel" data-ui="tap"></p>
+      </div>
+      <div class="tiles">
+        <button type="button" id="paperButton" class="tile" data-icon="camera" disabled><span data-ui="paper"></span></button>
+        <button type="button" id="exampleButton" class="tile" data-icon="play" disabled><span data-ui="example"></span></button>
+      </div>
       <button type="button" id="savedButton" class="btn" data-icon="history" disabled hidden><span data-ui="saved"></span></button>
       <footer>
         <p data-ui="demo"></p>
@@ -45,14 +49,16 @@
     </section>
 
     <section id="talk" hidden>
+      <p id="status" class="status" role="status"></p>
       <div id="stage">
         <div id="visual"></div>
-        <p id="caption" aria-live="polite"></p>
-        <p id="captionSmall"></p>
+        <div class="say">
+          <p id="caption" aria-live="polite"></p>
+          <p id="captionSmall"></p>
+        </div>
         <p id="heard"></p>
         <div id="schemeRow"></div>
       </div>
-      <button type="button" id="historyToggle" class="btn small" aria-expanded="false" data-icon="document"><span data-ui="showText"></span></button>
       <div id="chat" hidden></div>
     </section>
 
@@ -75,11 +81,14 @@
       <button type="submit" class="btn primary"><span data-ui="send"></span></button>
     </form>
     <div class="controls">
-      <button type="button" id="replay" class="round" data-icon="replay" aria-label="फिर से सुनिए · Say it again"></button>
+      <button type="button" id="replay" class="control" data-icon="replay"><span data-ui="againButton"></span></button>
       <button type="button" id="mic" class="mic" aria-label="Microphone" data-state="idle"></button>
-      <button type="button" id="keyboard" class="round" data-icon="keyboard" aria-label="Type instead"></button>
+      <button type="button" id="pause" class="control" aria-pressed="false" data-icon="pause"><span data-ui="pauseButton"></span></button>
     </div>
-    <p id="status" class="status" role="status"></p>
+    <div class="extras">
+      <button type="button" id="keyboard" class="link" data-icon="keyboard"><span data-ui="typeButton"></span></button>
+      <button type="button" id="historyToggle" class="link" aria-expanded="false" data-icon="document"><span data-ui="showText"></span></button>
+    </div>
   </div>
 
   <script type="module" src="js/app.js"></script>

@@ -1,22 +1,47 @@
-# Haq demo video (under 3 minutes)
+# Haq demo video script (about 2 min 45 s; the limit is 3 minutes)
 
-Record the screen of Chrome on the laptop (Windows: Win+Alt+R with Xbox Game Bar,
-or OBS), with system sound and your microphone on. Before recording: run
-`docker compose up`, open http://localhost:3000, press F12 → device toolbar →
-a phone size, and close other tabs. Upload to YouTube as **Unlisted**.
+## Set up (5 minutes)
 
-| Time | Show | Say (voice-over) |
+1. Docker Desktop running; Haq open at http://localhost:3000 in Chrome. Press **Ctrl+Shift+R** once.
+2. Home screen → "आवाज़ सहेजी नहीं जाती" → **मेरी जानकारी मिटाएँ** (starts clean). Select **हिंदी**.
+3. Press **F11** (full screen). The app sits in a phone-shaped frame. Zoom Chrome to 110% if it looks small.
+4. Open `pitch/sample-notice.png` on your phone or print it (you pick the file in the demo).
+5. Record: **Win+G** → Capture. Turn the **mic on** (Win+Alt+M). Start/stop with **Win+Alt+R**.
+6. Wear earphones if you can. Speak after the **beep**, close to the mic, in a quiet room.
+7. Do one full practice run before recording.
+
+## The recording
+
+| Time | Do and show | You say (to the viewer = V, to Haq = H) |
 |---|---|---|
-| 0:00–0:20 | Home screen | "Millions of rural women miss government benefits like widow pension because the forms assume they can read. Haq lets her just talk." |
-| 0:20–1:30 | Tap the big mic. Speak: *"Mera husband pichhle saal guzar gaya, do betiyan hain, ek chhathi class mein hai."* Answer the questions: *"bayalees"*, *"haan"*… When asked about the ration card, ask instead: *"BPL kya hota hai?"*, then answer *"haan"*. | (Let Haq's voice play. Say nothing over it.) |
-| 1:30–2:00 | Results: ₹ per year, scheme pictures, the fee warning. Tap the mic in the middle and ask *"gas ke liye kaagaz kya chahiye?"* | "She can interrupt and ask anything. Haq answers, then finishes what it was saying." |
-| 2:00–2:20 | Say *"haan"* to hear the papers, then open the checklist: pictures, speaker buttons, PDF. | "Every paper has a picture and a speaker button, for women who cannot read." |
-| 2:20–2:40 | Switch to English with the button, tap "Have a paper read", photograph a printed notice. | "She can also photograph any letter and hear what it says." |
-| 2:40–3:00 | Show the terminal with `docker compose up`. | "Everything runs on one server with one command: voice, listening and paper reading. No API keys, and the phone needs nothing installed." |
+| 0:00 | Home screen, do not touch yet | **V:** "Millions of rural women miss money the government owes them, because forms assume they can read, and middlemen charge for free paperwork. This is Haq. She only has to talk." |
+| 0:15 | Tap the big mic. Let the whole greeting play. | (silent) |
+| 0:25 | After the beep | **H:** "Mera husband pichhle saal guzar gaye. Meri do betiyan hain, ek chhathi class mein padhti hai." |
+| 0:38 | "मुझे दुख है" and the age question. Point at the small grey **Groq** word. | **H:** "Bayalees." then **"Haan."** |
+| 0:52 | Ration card question: ask your own question instead | **H:** "BPL kya hota hai?" (Haq explains, asks again) → **"Haan, ration card hai."** |
+| 1:05 | Next questions | **H:** BPL: **"Haan."** Pregnant: **"Nahi."** |
+| 1:12 | Summary is read back: correct it | **H:** "Nahi, meri umar 45 hai." → then **"Haan, sahi hai."** |
+| 1:25 | ₹ result, demo label, fee warning. Let it speak. | **V (after the fee warning):** "The money and the eligibility come from plain code, not from the AI." |
+| 1:40 | While Haq describes the widow pension, tap the **mic** | **H:** "Gas wale ke baare mein batao." |
+| 1:50 | Haq stays on gas (its picture is highlighted) | **H:** "Isme paise lagte hain kya?" → **"Kaagaz bataiye."** (let 2 or 3 papers play) |
+| 2:05 | Press **रोकिए** (Pause), wait a second, press **चालू करें** | **V:** "She can pause any time, and change the subject. Haq follows her, then comes back." |
+| 2:12 | When Haq asks for more, say | **H:** "Aage." (Haq returns to the pension) |
+| 2:18 | Tap **कागज़ और जगह** by tapping a scheme picture → checklist; tap one speaker; tap **PDF** | **V:** "Every paper has a picture and a voice, and there is a sheet for the office." |
+| 2:30 | Home → **कागज़ पढ़वाइए** → Take a photo → choose `sample-notice.png` | (let Haq read amount and last date) |
+| 2:42 | Stay on the result | **V:** "It runs with one command, docker compose up. Today it is a mobile web app with demo scheme data; phone calls and WhatsApp are next. Haq: your right, in your own voice." |
 
-Say once, near the end: "This prototype is a mobile web app. A phone number to
-call and WhatsApp voice notes are planned future channels." Also say that the ₹
-amounts are demo figures, not yet verified.
+## If something goes wrong
 
-If the live voice misbehaves while recording, use **Try an example** on the home
-screen: it plays a whole conversation by itself.
+- **Haq mishears:** say it again, shorter. Or press **लिखिए** and type; then carry on.
+- **Haq is talking too long:** tap the mic and ask the next thing.
+- **Live voice keeps failing:** go home and press **एक उदाहरण देखिए**; it plays a full conversation by itself. Narrate over it.
+- **Do not** claim the amounts are real, claim it works on phone calls or WhatsApp, or show `.env` or your API keys.
+
+## What you have for submission
+
+| Needed | Status |
+|---|---|
+| Public GitHub repo that starts with `docker compose up`, no keys | https://github.com/shlokgudadhe/haq |
+| YouTube demo, 3 minutes or less | **Record it with this script**, upload as Unlisted |
+| Pitch deck PDF | `pitch/Haq-pitch-deck.pdf` |
+| Live link (optional, bonus) | Not done; not required |

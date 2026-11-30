@@ -129,6 +129,25 @@ export function recallScheme(text, savedIds) {
   return null;
 }
 
+const PAUSE = words('ruko|ruk jao|rukiye|rukie|ruk ja|stop|pause|chup|chup raho|रुको|रुकिए|रुकिये|रुक जाओ|रुक जा|चुप|चुप रहो|स्टॉप');
+const ABOUT = words('batao|bataiye|batayiye|bataye|bare mein|baare mein|bare me|sunao|sunaiye|jaanna|janna|chahiye|about|tell me|बताओ|बताइए|बताइये|बताएं|बारे|सुनाओ|सुनाइए|जानना|चाहिए');
+const MOVE_ON = words('aage|aage badho|aage badhiye|bas|bas itna|ho gaya|samajh gaya|samajh gayi|theek hai|thik hai|wapas|chaliye|next|move on|done|go on|go back|आगे|बस|हो गया|समझ गया|समझ गई|ठीक है|वापस|चलिए');
+const PAPERS = words('kaagaz|kagaz|kagaj|kaagzat|kagzat|document|documents|papers|dastavez|कागज|कागज़|कागजात|दस्तावेज');
+
+const brief = (norm, list, max) => norm.split(' ').length <= max && has(norm, list);
+
+export const isPauseCommand = (text) => brief(normalize(text), PAUSE, 4);
+export const isMoveOn = (text) => brief(normalize(text), MOVE_ON, 6);
+export const wantsToKnow = (text) => has(normalize(text), ABOUT);
+export const mentionsPapers = (text) => has(normalize(text), PAPERS);
+
+/** Scheme ids she names in this sentence. */
+export function namedSchemes(text) {
+  const norm = normalize(text);
+  const ids = Object.entries(SCHEME_WORDS).filter(([, list]) => has(norm, list)).map(([id]) => id);
+  return { ids, pension: has(norm, PENSION) };
+}
+
 // ---------------------------------------------------------------- language
 
 const EN_MARKERS = new Set('i my me is am are was were the a an have has had and of in he she they husband wife daughter daughters son sons yes no years year old last died passed away widow children school need help'.split(' '));

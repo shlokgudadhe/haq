@@ -56,8 +56,12 @@ async function groqTranscribe(audio, mime, language) {
   const form = new FormData();
   form.append('file', new Blob([audio], { type: mime }), `speech.${EXT[mime]}`);
   form.append('model', env('GROQ_STT_MODEL'));
-  form.append('language', language);
-  form.append('prompt', PROMPTS[language]);
+  // With the English button on she may still speak Hindi, so let Whisper detect
+  // the language instead of forcing English onto Hindi speech.
+  if (language === 'hi') {
+    form.append('language', language);
+    form.append('prompt', PROMPTS[language]);
+  }
   form.append('response_format', 'verbose_json');
   form.append('temperature', '0');
   const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
