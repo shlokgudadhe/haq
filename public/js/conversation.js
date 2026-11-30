@@ -593,7 +593,8 @@ export class Conversation {
     if (!item) {
       const unsure = this.match.unknown.length ? T.unknownLine(this.match.unknown.map((u) => u.scheme)) : null;
       this.state = 'sheet';
-      return this.ask_(T.LINES.askSheet, { kind: 'yesno', field: 'sheet' }, [...before, unsure], extra);
+      const plan = { ...T.LINES.nextSteps, kind: 'plan' };
+      return this.ask_(T.LINES.askSheet, { kind: 'yesno', field: 'sheet' }, [...before, unsure, plan], extra);
     }
     this.state = 'details';
     const { scheme } = item;

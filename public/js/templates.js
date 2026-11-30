@@ -51,6 +51,10 @@ export const LINES = {
     'आपकी बताई बातों के हिसाब से मेरी सूची की कोई योजना अभी पक्की नहीं लग रही। नज़दीकी जन सेवा केंद्र में एक बार ज़रूर पूछिए।',
     'From what you told me, none of the schemes in my list clearly fits yet. Please do ask at your nearest Common Service Centre.',
   ),
+  nextSteps: t(
+    'अब आगे क्या करें: पहला, ये कागज़ और उनकी फोटोकॉपी इकट्ठा कीजिए। दूसरा, हर योजना के लिए बताई जगह पर जाइए। तीसरा, फ़ॉर्म जमा करके रसीद ज़रूर लीजिए। कोई पैसे या OTP माँगे, तो मत दीजिए।',
+    'What to do next: first, collect these papers and photocopies. Second, go to the place named for each scheme. Third, submit the form and always take a receipt. If anyone asks for money or an OTP, do not give it.',
+  ),
   askSheet: t(
     'क्या आप कागज़ों की सूची देखना और छापना चाहेंगी?',
     'Would you like to see and print the checklist of papers?',

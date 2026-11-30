@@ -93,7 +93,7 @@ details summary { min-height: 44px; display: flex; align-items: center; cursor: 
 
 /* empty state */
 #empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding-top: 6px; animation: rise .4s ease-out; }
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes rise { from { transform: translateY(10px); } }
 .orb-wrap { padding: 26px; border-radius: 50%; background: radial-gradient(circle, var(--glow) 0%, transparent 70%); }
 .orb { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: radial-gradient(circle at 32% 28%, #ffd38a, var(--saffron) 58%, #e2540a); box-shadow: 0 14px 34px rgb(226 84 10 / .4), inset 0 -6px 16px rgb(0 0 0 / .12); animation: breathe 2.8s ease-in-out infinite; }
 .orb svg { width: 52px; height: 52px; }
@@ -197,6 +197,8 @@ body[data-voice="listening"] #live { display: flex; }
 
 #taps { display: flex; flex-wrap: wrap; gap: 8px; max-height: 24vh; overflow: auto; }
 #taps:empty { display: none; }
+#taps:has(.tap.yes) .tap { min-height: 48px; flex-direction: row; font-size: 1rem; border-radius: 999px; }
+#taps:has(.tap.yes) .tap svg { width: 20px; height: 20px; }
 .tap { flex: 1 1 28%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 60px; font-size: 1.1rem; font-weight: 700; border-radius: 18px; background: var(--paper); border: 1px solid var(--hair); }
 .tap svg { width: 26px; height: 26px; }
 .tap.yes { background: var(--leaf-soft); border-color: var(--leaf); color: var(--leaf); }

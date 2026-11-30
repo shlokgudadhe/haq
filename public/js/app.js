@@ -147,7 +147,9 @@ function setStatus(status) {
   mic.innerHTML = status === 'listening' ? ICONS.stop : ICONS.mic;
   mic.disabled = status === 'thinking';
   document.body.dataset.voice = status;
-  $('#status').textContent = t({ idle: 'tap', listening: 'listening', thinking: 'thinking', speaking: 'speaking', paused: 'paused' }[status]);
+  const step = conversation?.state === 'followup' ? conversation.asked.length : 0;
+  const progress = step ? ` · ${settings.language === 'en' ? 'question' : 'सवाल'} ${step}/4` : '';
+  $('#status').textContent = t({ idle: 'tap', listening: 'listening', thinking: 'thinking', speaking: 'speaking', paused: 'paused' }[status]) + progress;
   const label = $('#pause [data-ui]');
   label.dataset.ui = status === 'paused' ? 'resumeButton' : 'pauseButton';
   label.textContent = t(label.dataset.ui);
@@ -191,7 +193,7 @@ function renderEntry(entry, language) {
 const AVATAR = () => el('span', { class: 'avatar', 'aria-hidden': 'true' }, 'ह');
 
 function haqBubble(message, language) {
-  const iconName = { place: 'office', fee: 'shield' }[message.kind];
+  const iconName = { place: 'office', fee: 'shield', plan: 'yes' }[message.kind];
   return el(
     'div', { class: `msg haq ${message.kind ?? ''}` },
     AVATAR(),
@@ -288,7 +290,7 @@ function openSheet(ids, result = storage.result) {
 function renderTaps() {
   const taps = $('#taps');
   taps.replaceChildren();
-  if (!expect.taps) return;
+  if (!expect.taps && expect.kind !== 'yesno') return;
   const press = (value, label) => () => {
     if (busy) return;
     interrupt();
@@ -298,7 +300,7 @@ function renderTaps() {
   };
   const choice = (value, iconName) => button(iconName, t(value), press(value, t(value)), { class: `tap ${value}` });
   if (expect.kind === 'yesno') taps.append(choice('yes', 'yes'), choice('no', 'no'), choice('unsure', 'unsure'));
-  if (expect.kind === 'number') {
+  if (expect.kind === 'number' && expect.taps) {
     if (expect.field === 'age') {
       for (const n of [20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75]) {
         taps.append(el('button', { type: 'button', class: 'tap number', onclick: press(n, String(n)) }, String(n)));
