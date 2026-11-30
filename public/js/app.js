@@ -87,6 +87,7 @@ let current = null;         // { turn, index } while Haq is speaking
 let pending = null;         // what she had not heard yet when she interrupted
 let stash = null;           // the main story, set aside while she follows a topic
 let paused = false;
+let serverBackAt = 0;       // after a listening failure, use the browser only briefly
 let chatLog = null;         // the conversation being saved: { id, title, date, entries }
 let readOnly = false;       // showing an old conversation
 
@@ -492,6 +493,8 @@ async function listen({ auto = false } = {}) {
   if (!auto) $('#taps').replaceChildren();
 
   if (!navigator.onLine) return typeOnly(T.LINES.offline);
+  // Go back to server listening (faster end detection, better Hindi) after a short fallback.
+  if (sttMode !== 'server' && Date.now() > serverBackAt && api.services.stt && canRecord()) sttMode = 'server';
   if (sttMode === 'server' && !(api.services.stt && canRecord())) sttMode = canRecognize() ? 'browser' : 'none';
   if (sttMode === 'browser' && !canRecognize()) sttMode = 'none';
   if (sttMode === 'none') return typeOnly(T.LINES.typeInstead);
@@ -540,6 +543,7 @@ async function listenWithServer(mine) {
     // Server speech-to-text is unavailable or over its limit: switch to the browser's.
     console.warn('transcription failed', err.message);
     sttMode = canRecognize() ? 'browser' : 'none';
+    serverBackAt = Date.now() + 30000;
     if (sttMode === 'none') return typeOnly(T.LINES.typeInstead);
     setStatus('idle');
     const again = { hi: UI.again[0], en: UI.again[1] };

@@ -71,7 +71,7 @@ export async function record({ onLevel } = {}) {
  * result resolves to { text, reason, lowConfidence }.
  * Stops about 1.8 s after her last words, or after 8 s of nothing.
  */
-export function recognize(language, { onText, silenceMs = 1800, noSpeechMs = 8000, maxMs = 30000 } = {}) {
+export function recognize(language, { onText, silenceMs = 1300, noSpeechMs = 8000, maxMs = 30000 } = {}) {
   const recognition = new (Recognition())();
   recognition.lang = language === 'en' ? 'en-IN' : 'hi-IN';
   recognition.interimResults = true;
