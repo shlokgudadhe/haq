@@ -10,6 +10,10 @@
 6. Wear earphones if you can. Speak after the **beep**, close to the mic, in a quiet room.
 7. Do one full practice run before recording.
 
+## The app has changed: read this first
+
+It is now one chat screen. Tap the **big orange mic** in the middle to start (or tap a suggestion). Use the **camera** at the left of the text box for papers; the photo goes into the same conversation. **✎** (top right) starts a new conversation and **☰** (top left) shows earlier ones. The paper list appears as a picture card that Haq reads aloud. In the table below, where it says "scheme picture" or "home", use the **कागज़ सुनिए** button on a scheme card and the **camera** button instead.
+
 ## The recording
 
 | Time | Do and show | You say (to the viewer = V, to Haq = H) |
